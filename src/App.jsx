@@ -68,13 +68,15 @@ const PROCESS_STEPS = [
     title: "Verified Ingredient Sourcing",
     text: "Explore ingredient grades, origin documentation, and how every COA is verified on arrival.",
     image: "/images/process-raw-material-source.webp",
+    alt: "Verified raw whey concentrate and isolate sacks with COA documentation",
   },
   {
     num: "02",
     label: "Lab testing",
     title: "Analytical & Quality Checks",
     text: "Walk through our QC lab to see moisture, microbiological, heavy metal, and active potency screening.",
-    image: "/images/process-lab-testing-new.png",
+    image: "/images/process-lab-testing-new.webp",
+    alt: "Quality control chemist testing whey protein samples in the analytical lab",
   },
   {
     num: "03",
@@ -82,27 +84,31 @@ const PROCESS_STEPS = [
     title: "Homogeneous Cleanroom Mixing",
     text: "Explore flavour systems, sweetener balance, instantization, and mixability optimization with our chemists.",
     image: "/images/process-blending-new.jpg",
+    alt: "Stainless steel ribbon blender mixing flavoured whey protein powder in cleanroom",
   },
   {
     num: "04",
     label: "Filling & sealing",
     title: "Precision Auger Filling",
     text: "Follow automated jar dosing, weight checks, and induction sealing designed to lock in freshness.",
-    image: "/images/process-filling-line-new.png",
+    image: "/images/process-filling-line-new.webp",
+    alt: "Whey protein jars on the automated auger filling and induction sealing line",
   },
   {
     num: "05",
     label: "Label & packaging",
     title: "Compliance & Brand Finish",
     text: "Review FSSAI-compliant nutrition panels, jar formats, shrink sleeves, and label printing options.",
-    image: "/images/gomzi-whey-protein-packaging-line.png",
+    image: "/images/gomzi-whey-protein-packaging-line.webp",
+    alt: "Finished private-label whey protein jars with printed nutrition panels and shrink sleeves",
   },
   {
     num: "06",
     label: "Dispatch to your brand",
     title: "Scale to Market Launch",
     text: "Map out pilot batch timelines, commercial production planning, and dispatch readiness for your brand.",
-    image: "/images/industrial-truck-loading-inspection.png",
+    image: "/images/industrial-truck-loading-inspection.webp",
+    alt: "Packed supplement cartons staged for quality inspection and dispatch",
   },
 ];
 
@@ -201,7 +207,7 @@ const DEFAULT_FAQS = [
   ],
   [
     "Is there a fee?",
-    "Every visit is screened to keep batches small and productive. Our team shares all visit arrangements transparently during your screening call before you confirm travel.",
+    "No. The factory visit is free for approved applicants. You only cover your own travel.",
   ],
   [
     "What's the minimum order?",
@@ -217,7 +223,7 @@ const DEFAULT_FAQS = [
   ],
   [
     "Can I see the factory online first?",
-    "Yes. Watch our Virtual Factory Tour right on this page, and let our team know if you prefer an online introduction call before travelling to Surat.",
+    "Yes. Explore our Virtual Factory Tour right on this page, and let our team know if you prefer an online introduction call before travelling to Surat.",
   ],
   [
     "What if I miss my slot?",
@@ -424,46 +430,6 @@ export default function App() {
     Array.isArray(config?.faqs) && config.faqs.length > 0
       ? config.faqs.map((item) => [item.question, item.answer])
       : DEFAULT_FAQS;
-
-  useEffect(() => {
-    if (!config) return;
-    const localBusiness = document.createElement("script");
-    localBusiness.type = "application/ld+json";
-    localBusiness.textContent = JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "LocalBusiness",
-      name: "Gomzi Lifesciences",
-      url: "https://gomzilifesciences.in/factory-visit",
-      email: config.email,
-      address: {
-        "@type": "PostalAddress",
-        streetAddress: config.address,
-        addressLocality: "Surat",
-        addressRegion: "Gujarat",
-        postalCode: "394510",
-        addressCountry: "IN",
-      },
-      ...(config.phone ? { telephone: config.phone } : {}),
-    });
-
-    const faqSchema = document.createElement("script");
-    faqSchema.type = "application/ld+json";
-    faqSchema.textContent = JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: faqs.map(([q, a]) => ({
-        "@type": "Question",
-        name: q,
-        acceptedAnswer: { "@type": "Answer", text: a },
-      })),
-    });
-
-    document.head.append(localBusiness, faqSchema);
-    return () => {
-      localBusiness.remove();
-      faqSchema.remove();
-    };
-  }, [config]);
 
   useEffect(() => {
     if (!submitted) {
@@ -955,7 +921,7 @@ export default function App() {
                       <div key={cert.name} className="cert-pill">
                         <img
                           src={cert.image}
-                          alt={`${cert.name} certification`}
+                          alt={cert.alt || `${cert.name} certification`}
                           loading="lazy"
                         />
                         <div>
@@ -1004,7 +970,7 @@ export default function App() {
               <span className="hero-kicker center-kicker">VIRTUAL FACTORY TOUR</span>
               <h2>Step Inside Before You Travel</h2>
               <p className="section-subtitle">
-                Explore every zone of our Surat Supplement manufacturing
+                Explore every zone of our Surat supplement manufacturing
                 facility — from raw material verification to flavour tasting.
               </p>
             </div>
@@ -1111,7 +1077,7 @@ export default function App() {
                     key={PROCESS_STEPS[activeProcess].num}
                     className={[0, 1, 3, 4, 5].includes(activeProcess) ? "journey-image-inset" : undefined}
                     src={PROCESS_STEPS[activeProcess].image}
-                    alt={PROCESS_STEPS[activeProcess].label}
+                    alt={PROCESS_STEPS[activeProcess].alt || PROCESS_STEPS[activeProcess].label}
                     width="800"
                     height="600"
                     loading="lazy"
@@ -1136,7 +1102,7 @@ export default function App() {
                     <img
                       className="journey-mobile-img"
                       src={item.image}
-                      alt={item.label}
+                      alt={item.alt || item.label}
                       loading="lazy"
                     />
                     <div className="step-number">{item.num}</div>
@@ -1395,8 +1361,9 @@ export default function App() {
               <span className="hero-kicker center-kicker">LIMITED SEATS PER BATCH</span>
               <h2>Next Visit Batches</h2>
               <p className="section-subtitle">
-                Click an open batch below to pre-select your preferred start date in
-                the application form.
+                {batches.length > 0
+                  ? "Click an open batch below to pre-select your preferred start date in the application form."
+                  : "Share your preferred dates in the form. Our coordinator will confirm the next open batch."}
               </p>
             </div>
 
@@ -1574,12 +1541,12 @@ export default function App() {
           <div className="container">
             <div className="final-cta-box">
               <span className="hero-kicker center-kicker">
-                SEE IT. TASTE IT. LEAVE WITH YOUR OWN BRAND.
+                SEE IT. TASTE IT. LEAVE WITH YOUR BRAND PLAN.
               </span>
               <h2>
                 {nextBatch
                   ? `Seats for ${dateLabel(nextBatch.date)} are filling up.`
-                  : "Seats for upcoming batches are filling up."}
+                  : "Small batches, personally screened."}
               </h2>
               <p>
                 Apply now for our screened Surat factory visit or connect with our

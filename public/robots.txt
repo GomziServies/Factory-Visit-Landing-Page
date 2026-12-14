@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://factory-visit-landing-page.vercel.app/sitemap.xml

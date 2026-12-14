@@ -21,7 +21,7 @@ export default function Footer({ config, onOpenPrivacy }) {
             />
           </a>
           <p className="footer-brand-desc">
-            See it. Taste it. Leave with your own brand. Nutraceutical R&amp;D,
+            See it. Taste it. Leave with your brand plan. Nutraceutical R&amp;D,
             whey protein formulation, and private-label manufacturing under one roof.
           </p>
           <div className="footer-meta-pill">

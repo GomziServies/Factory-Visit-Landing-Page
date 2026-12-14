@@ -12,73 +12,87 @@
   "otpVerifyEndpoint": "",
   "batchesEndpoint": "",
   "batches": [],
-  "budgetBands": [],
-  "quantityBands": [],
+  "budgetBands": [
+    "Under ₹1L",
+    "₹1–3L",
+    "₹3–5L",
+    "₹5–10L",
+    "₹10L+",
+    "Not sure yet"
+  ],
+  "quantityBands": [
+    "Under 500 jars",
+    "500–1,000",
+    "1,000–5,000",
+    "5,000+",
+    "Not sure yet"
+  ],
   "certifications": [
-    {
-      "name": "WHO",
-      "label": "Profile Mark",
-      "image": "/certs/who.webp"
-    },
     {
       "name": "HACCP",
       "label": "Food Safety",
-      "image": "/certs/haccp.webp"
+      "image": "/certs/haccp.webp",
+      "alt": "HACCP certified"
     },
     {
       "name": "ISO 22000:2018",
       "label": "Management System",
-      "image": "/certs/iso-22000.webp"
+      "image": "/certs/iso-22000.webp",
+      "alt": "ISO 22000:2018 certified food safety management"
     },
     {
       "name": "GMP",
       "label": "Manufacturing Practice",
-      "image": "/certs/gmp.webp"
-    },
-    {
-      "name": "FDA",
-      "label": "Profile Mark",
-      "image": "/certs/fda.webp"
+      "image": "/certs/gmp.webp",
+      "alt": "GMP certified manufacturing"
     },
     {
       "name": "HALAL",
       "label": "Profile Mark",
-      "image": "/certs/halal.webp"
+      "image": "/certs/halal.webp",
+      "alt": "HALAL certified"
     },
     {
       "name": "FIEO",
       "label": "Export Organisation",
-      "image": "/certs/fieo.webp"
+      "image": "/certs/fieo.webp",
+      "alt": "FIEO member"
     },
     {
       "name": "FSSAI",
       "label": "Food Safety",
-      "image": "/certs/fssai.webp"
+      "image": "/certs/fssai.webp",
+      "alt": "FSSAI licensed"
     },
     {
       "name": "Pharmexcil",
       "label": "Export Council",
-      "image": "/certs/pharmexcil.webp"
+      "image": "/certs/pharmexcil.webp",
+      "alt": "Pharmexcil member"
     },
     {
       "name": "SHEFEXIL",
       "label": "Export Council",
-      "image": "/certs/shefexil.webp"
+      "image": "/certs/shefexil.webp",
+      "alt": "SHEFEXIL member"
     },
     {
       "name": "KOSHER",
       "label": "Profile Mark",
-      "image": "/certs/kosher.webp"
+      "image": "/certs/kosher.webp",
+      "alt": "KOSHER certified"
     },
     {
       "name": "SGCCI",
       "label": "Chamber of Commerce",
-      "image": "/certs/sgcci.webp"
+      "image": "/certs/sgcci.webp",
+      "alt": "SGCCI member"
     },
     {
       "name": "GPSR",
       "label": "EU Product Safety",
-      "image": "/certs/gpsr.svg"
+      "image": "/certs/gpsr.svg",
+      "alt": "EU GPSR compliant"
     }
   ],
   "statistics": [
