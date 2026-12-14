@@ -231,6 +231,14 @@ const DEFAULT_FAQS = [
     "Can I compare flavours and product formats?",
     "The visit programme includes a guided tasting and product concept discussion. Share the formats and flavours you are interested in during your screening call so the team can plan your session.",
   ],
+  [
+    "Can I discuss my brand idea during the visit?",
+    "Yes. Bring your brand vision and talk through products, flavours, custom formulations and packaging with our team, face to face.",
+  ],
+  [
+    "Can I get a product pricing and manufacturing cost estimate during my factory visit?",
+    "Absolutely! Your visit includes a direct discussion with our team on pricing, minimum order quantities, formulation options and packaging costs.",
+  ],
 ];
 
 const track = (event, details = {}) => {
@@ -878,8 +886,10 @@ export default function App() {
                 <span className="headline-accent">{heroHeadline.accent}</span>
               </h1>
               <p className="hero-subtitle">
-                Visit our Surat factory, taste and test real whey, and leave with
-                your own branded jar — by application only.
+                An Exclusive Factory Visit Experience in Surat. See how your
+                product is made before you partner with us. Explore production,
+                taste the flavours, test samples, and witness quality checks
+                firsthand — by application only.
               </p>
 
               <div className="hero-cta-row">
@@ -994,8 +1004,8 @@ export default function App() {
               <span className="hero-kicker center-kicker">VIRTUAL FACTORY TOUR</span>
               <h2>Step Inside Before You Travel</h2>
               <p className="section-subtitle">
-                Explore every zone of our Surat manufacturing facility — from raw
-                material verification to flavour tasting.
+                Explore every zone of our Surat Supplement manufacturing
+                facility — from raw material verification to flavour tasting.
               </p>
             </div>
 
