@@ -1732,6 +1732,11 @@ fieldset.form-group {
   padding: 1.5rem 0.5rem;
 }
 
+.form-result-panel a {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+}
+
 .result-badge-icon {
   width: 58px;
   height: 58px;

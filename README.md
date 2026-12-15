@@ -15,7 +15,7 @@ Open the local URL printed by Vite. `/`, `/factory-visit`, and `/visit` serve th
 
 - Responsive branded landing page with reference website logo and WebP facility images.
 - Sticky header, mobile application bar, factory photo walkthrough, six-step process journey, one-day visit outline, audience guidance, batch area, FAQs and contact footer.
-- Three-step application, inline validation, Indian phone validation, per-tab draft recovery, product choices, preferred and alternate dates, consent, optional OTP integration, and direct server-side email delivery.
+- Three-step application, inline validation, Indian phone validation, draft recovery, product choices, preferred and alternate dates, consent, optional OTP integration, and separate email and WhatsApp welcome statuses.
 - First-touch campaign capture in session storage and `dataLayer` events without visitor contact details.
 - Testimonials, client logos, verified certification badges, real statistics, videos, phone and WhatsApp are displayed only when configured.
 - Reduced-motion support, keyboard-accessible native dialogs, focus restoration, and mobile layouts.
@@ -39,9 +39,13 @@ The visit dates, videos, WhatsApp contact, certifications, numbers and testimoni
 
 ## Submission and service contracts
 
-Submitting the form sends an application copy to the applicant's email through the existing GLS Gmail SMTP account, `gomzilifescience@gmail.com`. The form reports success only after SMTP accepts the email. This does not save the application in a CRM or notify the GLS team.
+The factory visit API saves the inquiry before it requests the applicant's welcome email and WhatsApp message in parallel. It waits up to five seconds for notification results after saving. A saved application stays valid if a provider fails or is slow. The response reports `accepted`, `pending`, or `failed` for each channel. Acceptance means the provider took the request. Actual delivery can be checked in the provider logs. A pending result is a snapshot and does not refresh automatically.
 
-The frontend uses `VITE_APPLICATION_ENDPOINT` from the website's `.env`, falling back to `applicationEndpoint` in `public/content.json`. The `/public/v1/factory-visit-application` route is implemented in the local `D:\GCS\Admin\fg-api` project. Deploy that API change before live submissions work. The API uses its `NODEMAILER_GLS_USER`, `NODEMAILER_GLS_PASSWORD`, and `NODEMAILER_GLS_EMAIL` settings; keep them server-side, never in this public frontend or a `VITE_` variable. The API must return an SMTP message ID before the form shows success.
+The frontend uses `VITE_APPLICATION_ENDPOINT` from the website's `.env`, falling back to `applicationEndpoint` in `public/content.json`. The `/public/v1/factory-visit-application` route lives in `fg-api/src/controllers/public/factory-visit-application.js`. Deploy the frontend first so a saved inquiry alone no longer triggers an email success message, then deploy the API.
+
+Only the saved application triggers the factory welcome. The visitor tracker (`gls-factory-visit`) and sales lead sync must skip automatic welcomes for this site. The factory API uses the GLS SMTP mailbox (`NODEMAILER_GLS_*`) and queues the GLS WhatsApp welcome under `factory_visit` with the application ID as its reference.
+
+The WhatsApp helper uses the GLS gateway phone ID and token pair when available. Otherwise it selects the GLS sender configured in the existing WhatsApp Cloud API integration. If neither is available, the form reports a WhatsApp failure and the email can still go out. Keep credentials out of the frontend and `VITE_` variables.
 
 This repository does **not** implement a CRM, admin panel, database, WhatsApp Business account, SMS provider, scheduled reminders, seat reservations, or ad-platform credentials.
 
@@ -52,7 +56,7 @@ Service contracts:
 | `batchesEndpoint`     | `GET` → `{ "batches": [{ "id": "...", "date": "YYYY-MM-DD", "capacity": 8, "seatsLeft": 3, "status": "open" }] }`                                                         |
 | `otpSendEndpoint`     | `POST { phone, purpose }` → `{ "challengeId": "..." }`                                                                                                                    |
 | `otpVerifyEndpoint`   | `POST { challengeId, phone, code }` → `{ "token": "..." }`                                                                                                                |
-| `applicationEndpoint` | `POST` all form fields plus normalized phone, consent, `verificationToken`, `attribution`, and source URL → `{ "applicationId": "..." }` after email provider acceptance |
+| `applicationEndpoint` | `POST` application, normalized mobile and visit details including consent → `{ "applicationId": "...", "notifications": { "email": "accepted", "whatsapp": "pending" } }` |
 
 Use non-2xx responses with `{ "message": "Visitor-safe error" }` on failure. Both OTP endpoints must be configured together. Any future OTP or batch-booking backend must verify tokens, validate inputs, enforce rate limits, and check current batch availability. Approval must reserve a seat atomically; applying alone must not decrement seats.
 
@@ -71,4 +75,4 @@ npm test
 npm run build
 ```
 
-Tests cover phone/step validation, unavailable batches, alternate dates, consent, campaign capture, and email content. Test the API route separately in `fg-api`.
+Tests cover phone/step validation, unavailable batches, alternate dates, consent, campaign capture, email content and notification statuses. Run `node --test src/controllers/public/factory-visit-application.test.js src/services/factory-visit-welcome.test.js` in `fg-api` for the offline provider and duplicate welcome tests.

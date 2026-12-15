@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applicationReceipt,
   applicationText,
   applicationHtml,
   emptyApplication,
@@ -104,6 +105,34 @@ test("attribution only captures supported campaign keys", () => {
   assert.equal(result.utm_source, "instagram");
   assert.equal(result.utm_campaign, "factory");
   assert.equal(result.name, undefined);
+});
+
+test("a retired alternate date cannot silently block submission of a restored draft", () => {
+  const draft = {
+    ...emptyApplication, batch: "2099-12-20", alternate2: "2020-01-01",
+    travellingFrom: "Surat", consent: true,
+  };
+  assert.deepEqual(validateStep(2, draft), {});
+  assert.ok(validateStep(2, { ...draft, travellingFrom: "S" }).travellingFrom);
+});
+
+test("a saved inquiry alone does not confirm either welcome message", () => {
+  assert.deepEqual(applicationReceipt({ data: { inquiryId: "123" } }), {
+    id: "123", email: "unknown", whatsapp: "unknown",
+  });
+  assert.throws(() => applicationReceipt({ emailMessageId: "mail" }), /confirm/);
+  assert.deepEqual(applicationReceipt({ applicationId: "123", emailMessageId: "mail" }), {
+    id: "123", email: "accepted", whatsapp: "unknown",
+  });
+});
+
+test("welcome notification statuses are reported independently", () => {
+  for (const [email, whatsapp] of [
+    ["accepted", "failed"], ["pending", "accepted"], ["failed", "pending"],
+  ]) {
+    const result = { applicationId: "123", notifications: { email, whatsapp } };
+    assert.deepEqual(applicationReceipt(result), { id: "123", email, whatsapp });
+  }
 });
 
 test("email handoff includes products, visit preferences and consent", () => {

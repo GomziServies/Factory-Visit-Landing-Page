@@ -6,6 +6,7 @@ import Modal from "./components/Modal.jsx";
 import ApplicationForm from "./components/ApplicationForm.jsx";
 import CookieConsent from "./components/CookieConsent.jsx";
 import {
+  applicationReceipt,
   applicationText,
   emptyApplication,
   getAttribution,
@@ -249,9 +250,23 @@ const DEFAULT_FAQS = [
 ];
 
 const track = (event, details = {}) => {
-  window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ event, ...details });
+  try {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ event, ...details });
+  } catch {
+    // Optional analytics must never block an application.
+  }
 };
+
+function recordSubmissionConsent() {
+  try {
+    const tracker = window.fgTracker;
+    Promise.resolve(tracker?.consentOnSubmit?.()).catch(() => {});
+    return tracker?.visitorId || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const safeRead = (key, storage = sessionStorage) => {
   try {
@@ -362,12 +377,13 @@ export default function App() {
   const [form, setForm] = useState({
     ...emptyApplication,
     ...savedDraft.current?.values,
+    companyFax: "",
   });
   const [step, setStep] = useState(savedDraft.current?.step || 0);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [receipt, setReceipt] = useState(null);
 
   const [otpSent, setOtpSent] = useState(false);
   const [otpChallenge, setOtpChallenge] = useState("");
@@ -453,10 +469,13 @@ export default function App() {
       : DEFAULT_FAQS;
 
   useEffect(() => {
-    if (!submitted) {
-      safeSave("gomzi-visit-draft", { values: form, step }, localStorage);
+    if (!receipt) {
+      safeSave("gomzi-visit-draft", { values: { ...form, companyFax: "" }, step }, localStorage);
+    } else {
+      formHeadingRef.current?.focus({ preventScroll: true });
+      formHeadingRef.current?.scrollIntoView({ block: "center" });
     }
-  }, [form, step, submitted]);
+  }, [form, step, receipt]);
 
   useEffect(() => {
     if (!config || typeof IntersectionObserver === "undefined") return;
@@ -714,21 +733,28 @@ export default function App() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const found = validateStep(step, form, openBatches);
-    if (
-      step === 0 &&
-      config.otpSendEndpoint &&
-      (!verification || verification.phone !== normalizePhone(form.phone))
-    ) {
-      found.phone = "Please verify your WhatsApp number before continuing.";
+    if (submitting || receipt) return;
+    setSubmitError("");
+    // A restored draft may jump straight to the last step.
+    for (let index = step === 2 ? 0 : step; index <= step; index++) {
+      const found = validateStep(index, form, openBatches);
+      if (
+        index === 0 &&
+        config.otpSendEndpoint &&
+        (!verification || verification.phone !== normalizePhone(form.phone))
+      ) {
+        found.phone = "Please verify your WhatsApp number before continuing.";
+      }
+      if (Object.keys(found).length) {
+        setStep(index);
+        setErrors(found);
+        requestAnimationFrame(() =>
+          document.querySelector('#apply [aria-invalid="true"]')?.focus(),
+        );
+        return;
+      }
     }
-    setErrors(found);
-    if (Object.keys(found).length > 0) {
-      requestAnimationFrame(() =>
-        document.querySelector('[aria-invalid="true"]')?.focus(),
-      );
-      return;
-    }
+    setErrors({});
 
     track(`form_step_${step + 1}_completed`);
     if (step < 2) {
@@ -736,20 +762,21 @@ export default function App() {
       return;
     }
 
-    if (form.companyFax) return;
+    if (form.companyFax) {
+      setSubmitError("We couldn't validate the form. Refresh the page and try again without autofill.");
+      return;
+    }
     const submitEndpoint =
       import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() ||
       config.applicationEndpoint?.trim();
     if (!submitEndpoint) {
-      setSubmitError("Email delivery is not configured yet. Please try again later.");
+      setSubmitError("Applications are unavailable right now. Please contact our team.");
       return;
     }
 
     setSubmitting(true);
-    setSubmitError("");
-    window.fgTracker?.consentOnSubmit?.();
-
     try {
+      const visitDate = (id) => openBatches.find((b) => b.id === id)?.date || id;
       const result = await postJson(submitEndpoint, {
         name: form.name.trim(),
         email: form.email.trim(),
@@ -769,37 +796,33 @@ export default function App() {
           budget: form.budget,
           quantity: form.quantity,
           brandReady: form.brandReady,
-          batch: form.batch,
-          alternate1: form.alternate1 || undefined,
-          alternate2: form.alternate2 || undefined,
+          batch: visitDate(form.batch),
+          alternate1: visitDate(form.alternate1) || undefined,
           people: form.people,
           travellingFrom: form.travellingFrom.trim(),
           questions: form.questions.trim() || undefined,
           attribution: attribution.current,
           originUrl: window.location.href,
-          visitor_id: window.fgTracker?.visitorId || undefined,
+          visitor_id: recordSubmissionConsent(),
           verificationToken: verification?.token || undefined,
           consent: form.consent,
         },
       });
-      const savedId = result?.data?.inquiryId || result?.applicationId;
-      if (!savedId) {
-        throw new Error(
-          "We could not confirm your application was saved. Please try again.",
-        );
-      }
-      setSubmitted(true);
+      const saved = applicationReceipt(result);
+      setReceipt(saved);
       setHasSavedDraft(false);
       safeRemove("gomzi-visit-draft", localStorage);
       track("form_submitted", {
-        application_id: savedId,
+        application_id: saved.id,
         lead_tag: result?.leadTag || "gn",
       });
     } catch (err) {
       setSubmitError(
-        err instanceof TypeError
-          ? "Could not connect to the application service. Please try again later."
-          : err.message,
+        err.name === "TimeoutError" || err.name === "AbortError"
+          ? "The service took too long to respond. Please check your email and WhatsApp or contact our team before applying again."
+          : err instanceof TypeError
+            ? "Could not connect to the application service. Please check your connection and try again."
+            : err.message,
       );
     } finally {
       setSubmitting(false);
@@ -1475,7 +1498,7 @@ export default function App() {
           errors={errors}
           submitError={submitError}
           submitting={submitting}
-          submitted={submitted}
+          receipt={receipt}
           openBatches={openBatches}
           today={today}
           dateLabel={dateLabel}

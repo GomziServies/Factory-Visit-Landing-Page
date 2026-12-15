@@ -14,7 +14,6 @@ export const emptyApplication = {
   brandReady: "",
   batch: "",
   alternate1: "",
-  alternate2: "",
   people: "1",
   travellingFrom: "",
   questions: "",
@@ -40,18 +39,20 @@ export function nextDate(isoDate) {
 
 export function validateStep(step, values, batches = []) {
   const errors = {};
-  const require = (key, label) => {
-    if (!String(values[key] || "").trim())
-      errors[key] = `${label} is required.`;
+  const require = (key, label, minLength = 1) => {
+    const value = String(values[key] || "").trim();
+    if (!value) errors[key] = `${label} is required.`;
+    else if (value.length < minLength)
+      errors[key] = `Enter at least ${minLength} characters for ${label.toLowerCase()}.`;
   };
   if (step === 0) {
-    require("name", "Your full name");
+    require("name", "Your full name", 2);
     if (!/^[6-9]\d{9}$/.test(normalizePhone(values.phone)))
       errors.phone = "Enter a valid 10-digit Indian mobile number.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email))
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(values.email || "").trim()))
       errors.email = "Enter a valid email address.";
-    require("city", "City and state");
-    require("role", "Business type");
+    require("city", "City and state", 2);
+    require("role", "Business type", 2);
     if (
       values.website &&
       !/^(https?:\/\/|www\.|@)[^\s]+$/i.test(values.website)
@@ -66,6 +67,8 @@ export function validateStep(step, values, batches = []) {
   if (step === 1) {
     if (!values.products.length)
       errors.products = "Choose at least one product.";
+    else if (values.products.length > 40)
+      errors.products = "Choose up to 40 products.";
     require("launch", "Launch timeline");
     require("budget", "Planned investment");
     require("quantity", "Expected quantity");
@@ -87,28 +90,18 @@ export function validateStep(step, values, batches = []) {
       !/^\d{4}-\d{2}-\d{2}$/.test(values.batch)
     )
       errors.batch = "Choose a preferred start date.";
-    if (batches.length) {
-      for (const key of ["alternate1", "alternate2"]) {
-        if (
-          values[key] &&
-          !batches.some(
-            (b) =>
-              b.id === values[key] && b.seatsLeft > 0 && b.status !== "closed",
-          )
-        )
-          errors[key] = "Choose an available alternate batch.";
-      }
+    if (batches.length && values.alternate1) {
+      const alternate = batches.find((b) => b.id === values.alternate1);
       const preferredDate = batches.find((b) => b.id === values.batch)?.date;
-      for (const key of ["alternate1", "alternate2"]) {
-        const alternateDate = batches.find((b) => b.id === values[key])?.date;
-        if (values[key] && preferredDate && alternateDate && alternateDate <= preferredDate)
-          errors[key] = "Choose a date after the preferred start date.";
-      }
+      if (!alternate || !(alternate.seatsLeft > 0) || alternate.status === "closed")
+        errors.alternate1 = "Choose an available alternate batch.";
+      else if (values.alternate1 === values.batch || alternate.date <= preferredDate)
+        errors.alternate1 = "Choose a date after the preferred start date.";
     }
     const today = new Date().toLocaleDateString("en-CA", {
       timeZone: "Asia/Kolkata",
     });
-    for (const key of ["batch", "alternate1", "alternate2"]) {
+    for (const key of ["batch", "alternate1"]) {
       if (!batches.length && values[key]) {
         const date = new Date(`${values[key]}T12:00:00Z`);
         if (
@@ -121,20 +114,11 @@ export function validateStep(step, values, batches = []) {
           errors[key] = "Choose today or a future date.";
       }
     }
-    if (!batches.length && values.batch) {
-      for (const key of ["alternate1", "alternate2"]) {
-        if (values[key] && !errors[key] && values[key] <= values.batch)
-          errors[key] = "Choose a date after the preferred start date.";
-      }
-    }
-    const dates = [values.batch, values.alternate1, values.alternate2].filter(
-      Boolean,
-    );
-    if (new Set(dates).size !== dates.length && !errors.alternate1)
-      errors.alternate1 = "Choose different preferred and alternate dates.";
+    if (!batches.length && values.alternate1 && !errors.alternate1 && values.alternate1 <= values.batch)
+      errors.alternate1 = "Choose a date after the preferred start date.";
     if (!["1", "2", "3"].includes(values.people))
       errors.people = "Choose between 1 and 3 visitors.";
-    require("travellingFrom", "Travel city");
+    require("travellingFrom", "Travel city", 2);
     if (!values.consent)
       errors.consent =
         "Please agree to the privacy notice and WhatsApp updates.";
@@ -260,6 +244,19 @@ ${section("Visit preferences", [
 </main></body></html>`;
 }
 
+export function applicationReceipt(result) {
+  const id = result?.applicationId || result?.data?.inquiryId;
+  if (!id) throw new Error("We could not confirm your application was saved. Please contact our team.");
+
+  // An older API may acknowledge the application without reporting both sends.
+  const { email, whatsapp } = result.notifications || {};
+  return {
+    id,
+    email: email || (result.emailMessageId ? "accepted" : "unknown"),
+    whatsapp: whatsapp || "unknown",
+  };
+}
+
 export async function postJson(endpoint, body) {
   const response = await fetch(endpoint, {
     method: "POST",
@@ -267,7 +264,10 @@ export async function postJson(endpoint, body) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20000),
   });
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch((error) => {
+    if (error instanceof SyntaxError) return {};
+    throw error;
+  });
   if (!response.ok)
     throw new Error(
       data.message || "We could not complete your request. Please try again.",

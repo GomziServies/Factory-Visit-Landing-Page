@@ -85,7 +85,7 @@ export default function ApplicationForm({
   errors,
   submitError,
   submitting,
-  submitted,
+  receipt,
   openBatches,
   today,
   dateLabel,
@@ -182,16 +182,21 @@ export default function ApplicationForm({
 
         <div className="contact-grid">
           <div className="contact-form">
-            {submitted ? (
-              <div className="form-result-panel" role="status">
+            {receipt ? (
+              <div className="form-result-panel" role="status" ref={formHeadingRef} tabIndex={-1}>
                 <div className="result-badge-icon">
                   <Icon name="check" size={28} />
                 </div>
-                <h3>Email sent!</h3>
-                <p>A copy of your factory visit application was emailed to {form.email}.</p>
+                <h3>Application received</h3>
+                <p>Our team will review your request before confirming a visit date.</p>
+                <p>
+                  If your email is missing, check your spam folder. For help with either message,{" "}
+                  <a href={`mailto:${config.email}?subject=Factory%20visit%20${encodeURIComponent(receipt.id)}`}>contact our team</a>.
+                  {" "}You don’t need to apply again.
+                </p>
               </div>
             ) : (
-              <form onSubmit={onSubmit} noValidate>
+              <form onSubmit={onSubmit} aria-busy={submitting} noValidate>
                 {hasSavedDraft && (
                   <div className="draft-resume-banner" role="status">
                     <div>
@@ -495,6 +500,8 @@ export default function ApplicationForm({
                         <input
                           type="checkbox"
                           checked={form.consent}
+                          aria-invalid={Boolean(errors.consent)}
+                          aria-describedby={errors.consent ? "consent-error" : undefined}
                           onChange={(e) => onUpdate("consent", e.target.checked)}
                         />
                         <span>
@@ -510,7 +517,7 @@ export default function ApplicationForm({
                         </span>
                       </label>
                       {errors.consent && (
-                        <span className="field-error" role="alert">
+                        <span className="field-error" id="consent-error" role="alert">
                           {errors.consent}
                         </span>
                       )}
@@ -541,6 +548,7 @@ export default function ApplicationForm({
                     <button
                       type="button"
                       className="btn btn-outline btn-lg"
+                      disabled={submitting}
                       onClick={() => onChangeStep(step - 1)}
                     >
                       Back
