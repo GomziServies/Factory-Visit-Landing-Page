@@ -4,6 +4,7 @@ import Footer from "./components/Footer.jsx";
 import Icon from "./components/Icons.jsx";
 import Modal from "./components/Modal.jsx";
 import ApplicationForm from "./components/ApplicationForm.jsx";
+import CookieConsent from "./components/CookieConsent.jsx";
 import {
   applicationText,
   emptyApplication,
@@ -352,6 +353,7 @@ export default function App() {
 
   const [tourModalOpen, setTourModalOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [cookieOpenTrigger, setCookieOpenTrigger] = useState(0);
 
   const savedDraft = useRef(safeRead("gomzi-visit-draft", localStorage));
   const [hasSavedDraft, setHasSavedDraft] = useState(() =>
@@ -399,6 +401,12 @@ export default function App() {
     track("factory_photo_selected", { chapter });
   };
 
+  const openTour = () => {
+    setActiveChapter(0);
+    setTourCycleNonce((value) => value + 1);
+    setTourModalOpen(true);
+  };
+
   useEffect(() => {
     fetch("/content.json", { signal: AbortSignal.timeout(10000) })
       .then((res) => {
@@ -424,6 +432,19 @@ export default function App() {
 
     safeSave("gomzi-attribution", attribution.current);
     track("factory_visit_page_view", attribution.current);
+
+    if (!document.querySelector('script[data-site="gls-factory-visit"]')) {
+      const appEndpoint = import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() || "";
+      const apiBase = appEndpoint
+        ? appEndpoint.replace(/\/factory-visit-application.*$/, "")
+        : "https://api.fggroup.in/public/v1";
+      const trackerScript = document.createElement("script");
+      trackerScript.src = `${apiBase}/visitor/tracker.js`;
+      trackerScript.setAttribute("data-site", "gls-factory-visit");
+      trackerScript.setAttribute("data-profile-keys", "");
+      trackerScript.defer = true;
+      document.body.appendChild(trackerScript);
+    }
   }, []);
 
   const faqs =
@@ -726,6 +747,8 @@ export default function App() {
 
     setSubmitting(true);
     setSubmitError("");
+    window.fgTracker?.consentOnSubmit?.();
+
     try {
       const result = await postJson(submitEndpoint, {
         name: form.name.trim(),
@@ -754,6 +777,7 @@ export default function App() {
           questions: form.questions.trim() || undefined,
           attribution: attribution.current,
           originUrl: window.location.href,
+          visitor_id: window.fgTracker?.visitorId || undefined,
           verificationToken: verification?.token || undefined,
           consent: form.consent,
         },
@@ -1470,7 +1494,7 @@ export default function App() {
           onChangeStep={changeStep}
           onSubmit={handleSubmit}
           onOpenPrivacy={() => setPrivacyOpen(true)}
-          onOpenTour={() => setTourModalOpen(true)}
+          onOpenTour={openTour}
         />
 
         {/* ==================== 12. WHAT HAPPENS AFTER YOU APPLY ==================== */}
@@ -1578,7 +1602,12 @@ export default function App() {
         </section>
       </main>
 
-      <Footer config={config} onOpenPrivacy={() => setPrivacyOpen(true)} />
+      <Footer
+        config={config}
+        onOpenPrivacy={() => setPrivacyOpen(true)}
+        onOpenCookieSettings={() => setCookieOpenTrigger((c) => c + 1)}
+      />
+      <CookieConsent openTrigger={cookieOpenTrigger} />
 
       {/* ==================== ALWAYS-ON CONTACT ==================== */}
       <div className="floating-action-container">

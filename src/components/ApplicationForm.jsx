@@ -579,10 +579,10 @@ export default function ApplicationForm({
                 className="factory-map-frame"
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                src="https://www.google.com/maps?q=443,444,445,RJD+Textile+Park,Ichchhapor,Hazira+Road,Surat,Gujarat,394510&output=embed"
+                src="https://www.google.com/maps?q=21.1886305,72.7441119+(Gomzi+Life+Sciences+LLP)&z=17&output=embed"
               />
               <a
-                href="https://www.google.com/maps?q=443,444,445,RJD+Textile+Park,Ichchhapor,Hazira+Road,Surat,Gujarat,394510"
+                href="https://www.google.com/maps/place/Gomzi+Life+Sciences+LLP/@21.1886081,72.743592,630m/data=!3m1!1e3!4m6!3m5!1s0x3be04d6049b09c4b:0x2b5491773a2ee8f3!8m2!3d21.1886305!4d72.7441119!16s%2Fg%2F11y5ngt6y7?entry=ttu"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-outline btn-sm"

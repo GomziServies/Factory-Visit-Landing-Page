@@ -1,10 +1,13 @@
 import React from "react";
 import Icon from "./Icons.jsx";
 
-export default function Footer({ config, onOpenPrivacy }) {
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    config.address,
-  )}`;
+export default function Footer({
+  config,
+  onOpenPrivacy,
+  onOpenCookieSettings,
+}) {
+  const mapUrl =
+    "https://www.google.com/maps/place/Gomzi+Life+Sciences+LLP/@21.1886081,72.743592,630m/data=!3m1!1e3!4m6!3m5!1s0x3be04d6049b09c4b:0x2b5491773a2ee8f3!8m2!3d21.1886305!4d72.7441119!16s%2Fg%2F11y5ngt6y7?entry=ttu";
 
   return (
     <footer className="footer">
@@ -145,6 +148,16 @@ export default function Footer({ config, onOpenPrivacy }) {
                 <span>Open Factory Map →</span>
               </a>
             </li>
+            <li>
+              <a
+                href="/sitemap.xml"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-group-link"
+              >
+                <span>Sitemap</span>
+              </a>
+            </li>
           </ul>
         </div>
       </div>
@@ -153,6 +166,18 @@ export default function Footer({ config, onOpenPrivacy }) {
         <div className="footer-bottom-inner">
           <p>&copy; {new Date().getFullYear()} Gomzi Lifesciences. All rights reserved.</p>
           <div className="footer-bottom-tags">
+            {onOpenCookieSettings && (
+              <>
+                <button
+                  type="button"
+                  className="footer-cookie-btn"
+                  onClick={onOpenCookieSettings}
+                >
+                  Cookie Settings
+                </button>
+                <span className="footer-dot-sep">•</span>
+              </>
+            )}
             <span>Whey Protein Manufacturing</span>
             <span className="footer-dot-sep">•</span>
             <span>Private Label R&amp;D</span>
