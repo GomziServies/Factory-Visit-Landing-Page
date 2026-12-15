@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://factory-visit-landing-page.vercel.app/sitemap.xml
+Sitemap: http://plantvisit.gomzilifesciences.in/sitemap.xml
