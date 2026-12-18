@@ -801,6 +801,7 @@ export default function App() {
           people: form.people,
           travellingFrom: form.travellingFrom.trim(),
           questions: form.questions.trim() || undefined,
+          cardImageUrl: form.cardImageUrl || undefined,
           attribution: attribution.current,
           originUrl: window.location.href,
           visitor_id: recordSubmissionConsent(),
@@ -1518,6 +1519,7 @@ export default function App() {
           onSubmit={handleSubmit}
           onOpenPrivacy={() => setPrivacyOpen(true)}
           onOpenTour={openTour}
+          getWhatsappHref={getWhatsappHref}
         />
 
         {/* ==================== 12. WHAT HAPPENS AFTER YOU APPLY ==================== */}

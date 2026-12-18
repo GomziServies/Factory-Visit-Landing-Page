@@ -1,6 +1,7 @@
 import React from "react";
 import SelectField from "./SelectField.jsx";
 import MultiSelectField from "./MultiSelectField.jsx";
+import CardUploadBox from "./CardUploadBox.jsx";
 import Icon from "./Icons.jsx";
 import { nextDate, normalizePhone } from "../lib/application.js";
 
@@ -105,6 +106,7 @@ export default function ApplicationForm({
   onSubmit,
   onOpenPrivacy,
   onOpenTour,
+  getWhatsappHref,
 }) {
   const renderField = (key, label, type = "text", placeholder = "", required = false) => (
     <div className="form-group">
@@ -191,7 +193,19 @@ export default function ApplicationForm({
                 <p>Our team will review your request before confirming a visit date.</p>
                 <p>
                   If your email is missing, check your spam folder. For help with either message,{" "}
-                  <a href={`mailto:${config.email}?subject=Factory%20visit%20${encodeURIComponent(receipt.id)}`}>contact our team</a>.
+                  <a
+                    href={
+                      getWhatsappHref
+                        ? getWhatsappHref(
+                            `Hi, I submitted my factory visit application (ID: ${receipt.id}) and need help.`,
+                          )
+                        : `mailto:${config.email}?subject=Factory%20visit%20${encodeURIComponent(receipt.id)}`
+                    }
+                    target={config.whatsappNumber ? "_blank" : undefined}
+                    rel={config.whatsappNumber ? "noopener noreferrer" : undefined}
+                  >
+                    contact our team
+                  </a>.
                   {" "}You don’t need to apply again.
                 </p>
               </div>
@@ -266,6 +280,14 @@ export default function ApplicationForm({
 
                 {step === 0 && (
                   <div className="form-fields-grid">
+                    <div className="full-span">
+                      <CardUploadBox
+                        config={config}
+                        cardImageUrl={form.cardImageUrl}
+                        onCardUploaded={(url) => onUpdate("cardImageUrl", url)}
+                        onClearCard={() => onUpdate("cardImageUrl", "")}
+                      />
+                    </div>
                     {renderField("name", "Full name", "text", "Your full name", true)}
                     {renderField(
                       "phone",

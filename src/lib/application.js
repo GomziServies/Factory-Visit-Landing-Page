@@ -17,6 +17,7 @@ export const emptyApplication = {
   people: "1",
   travellingFrom: "",
   questions: "",
+  cardImageUrl: "",
   consent: false,
   companyFax: "",
 };
