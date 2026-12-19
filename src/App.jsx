@@ -1223,24 +1223,26 @@ export default function App() {
             </div>
 
             <div className="visit-prep-layout">
-              <div className="visit-prep-intro">
-                <span className="visit-prep-overline">BEFORE YOU ARRIVE</span>
-                <h3>Three things worth thinking through.</h3>
-                <p>
-                  Treat this as a working session for your brand. These simple
-                  starting points make the discussions more relevant to your goals.
-                </p>
-                <div className="visit-prep-checklist">
-                  {VISIT_PREP.map((item) => (
-                    <div className="visit-prep-check" key={item.number}>
-                      <span>{item.number}</span>
-                      <div>
-                        <strong>{item.title}</strong>
-                        <p>{item.text}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="visit-prep-video-card">
+                <video
+                  src="/videos/glsvisit_1.mp4"
+                  autoPlay={!prefersReducedMotion}
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  preload="metadata"
+                  aria-label="Gomzi Lifesciences factory visit preview video"
+                  onPlay={() =>
+                    track("video_play", { source: "visit_prep", progress: "start" })
+                  }
+                  onTimeUpdate={(e) =>
+                    handleVideoProgress("visit_prep", e.currentTarget)
+                  }
+                  onEnded={(e) =>
+                    handleVideoProgress("visit_prep", e.currentTarget)
+                  }
+                />
               </div>
 
               <div className="visit-discussion-grid">
