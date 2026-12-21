@@ -5,6 +5,7 @@ import Icon from "./components/Icons.jsx";
 import Modal from "./components/Modal.jsx";
 import ApplicationForm from "./components/ApplicationForm.jsx";
 import CookieConsent from "./components/CookieConsent.jsx";
+import BookSlotPopup from "./components/BookSlotPopup.jsx";
 import {
   applicationReceipt,
   applicationText,
@@ -1635,6 +1636,12 @@ export default function App() {
         onOpenCookieSettings={() => setCookieOpenTrigger((c) => c + 1)}
       />
       <CookieConsent openTrigger={cookieOpenTrigger} />
+      <BookSlotPopup
+        nextBatch={nextBatch}
+        dateLabel={dateLabel}
+        onBook={applyWithPrefill}
+        paused={tourModalOpen || privacyOpen}
+      />
 
       {/* ==================== ALWAYS-ON CONTACT ==================== */}
       <div className="floating-action-container">
