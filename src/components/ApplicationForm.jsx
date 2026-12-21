@@ -284,7 +284,17 @@ export default function ApplicationForm({
                       <CardUploadBox
                         config={config}
                         cardImageUrl={form.cardImageUrl}
-                        onCardUploaded={(url) => onUpdate("cardImageUrl", url)}
+                        onCardScanned={({ cardImageUrl, extracted }) => {
+                          if (cardImageUrl) onUpdate("cardImageUrl", cardImageUrl);
+                          if (extracted?.name) onUpdate("name", extracted.name);
+                          if (extracted?.phone) onUpdate("phone", extracted.phone);
+                          if (extracted?.email) onUpdate("email", extracted.email);
+                          if (extracted?.city) onUpdate("city", extracted.city);
+                          if (extracted?.address) onUpdate("address", extracted.address);
+                          if (extracted?.brand) onUpdate("brand", extracted.brand);
+                          if (extracted?.website) onUpdate("website", extracted.website);
+                          if (extracted?.gst) onUpdate("gst", extracted.gst);
+                        }}
                         onClearCard={() => onUpdate("cardImageUrl", "")}
                       />
                     </div>
@@ -333,6 +343,14 @@ export default function ApplicationForm({
 
                     {renderField("email", "Email address", "email", "you@company.com", true)}
                     {renderField("city", "City & state", "text", "e.g. Surat, Gujarat", true)}
+                    <div className="full-span">
+                      {renderField(
+                        "address",
+                        "Address (optional)",
+                        "text",
+                        "Full office / shop address (if available)",
+                      )}
+                    </div>
                     <div className="full-span">
                       {renderSelect("role", "I am a…", ROLES, true)}
                     </div>

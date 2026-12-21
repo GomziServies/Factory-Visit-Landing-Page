@@ -788,6 +788,7 @@ export default function App() {
         message: applicationText(form),
         details: {
           city: form.city.trim(),
+          address: form.address.trim() || undefined,
           role: form.role,
           brand: form.brand.trim() || undefined,
           website: form.website.trim() || undefined,

@@ -48,33 +48,38 @@ function makeThumbnailDataUrl(file) {
   });
 }
 
-function resolveUploadEndpoint(config) {
+function resolveScanEndpoint(config) {
   const appEndpoint =
     import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() ||
     config?.applicationEndpoint?.trim() ||
     "";
   if (appEndpoint) {
-    return appEndpoint.replace(/\/factory-visit-application.*$/, "/file-upload");
+    return appEndpoint.replace(
+      /\/factory-visit-application.*$/,
+      "/factory-visit/scan-card",
+    );
   }
-  return "https://api.fggroup.in/public/v1/file-upload";
+  return "https://api.fggroup.in/public/v1/factory-visit/scan-card";
 }
 
 export default function CardUploadBox({
   config,
   cardImageUrl,
-  onCardUploaded,
+  onCardScanned,
   onClearCard,
 }) {
   const uploadInputRef = useRef(null);
   const cameraInputRef = useRef(null);
-  const [uploading, setUploading] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [scanSuccess, setScanSuccess] = useState("");
   const [localPreview, setLocalPreview] = useState(() => readStoredPreview());
   const [dragging, setDragging] = useState(false);
 
   const handleFile = async (file) => {
     if (!file) return;
     setUploadError("");
+    setScanSuccess("");
 
     if (!ALLOWED_TYPES.has(String(file.type || "").toLowerCase())) {
       setUploadError("Only JPG, PNG, or WebP card images are supported.");
@@ -85,16 +90,16 @@ export default function CardUploadBox({
       return;
     }
 
-    setUploading(true);
+    setScanning(true);
     try {
       const formData = new FormData();
-      formData.append("files", file);
+      formData.append("card", file);
 
-      const endpoint = resolveUploadEndpoint(config);
+      const endpoint = resolveScanEndpoint(config);
       const res = await fetch(endpoint, {
         method: "POST",
         body: formData,
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(40000),
       });
 
       let payload = {};
@@ -104,21 +109,31 @@ export default function CardUploadBox({
         payload = {};
       }
 
-      const fileKey =
-        payload?.data?.fileURLs?.[0] ||
-        payload?.fileURLs?.[0] ||
-        "";
-      const rawLocation =
-        payload?.data?.fileLocations?.[0] ||
-        payload?.fileLocations?.[0] ||
-        "";
-      const uploadedUrl = fileKey
-        ? `https://files.fggroup.in/${String(fileKey).replace(/^\/+/, "")}`
-        : rawLocation;
-
-      if (!res.ok || !uploadedUrl) {
+      if (!res.ok) {
         setUploadError(
-          payload?.message || "Could not upload card image. Please try again.",
+          payload?.message ||
+            "Could not scan this visiting card. Please upload a clear, non-blurry photo.",
+        );
+        return;
+      }
+
+      const extracted = payload?.extracted || {};
+      const filledLabels = [
+        ["name", "Name"],
+        ["phone", "WhatsApp"],
+        ["email", "Email"],
+        ["city", "City"],
+        ["address", "Address"],
+        ["brand", "Company"],
+        ["website", "Website"],
+        ["gst", "GST"],
+      ]
+        .filter(([key]) => Boolean(extracted[key]))
+        .map(([, label]) => label);
+
+      if (filledLabels.length === 0) {
+        setUploadError(
+          "No readable details were found on this card. Please upload a clearer photo.",
         );
         return;
       }
@@ -132,15 +147,22 @@ export default function CardUploadBox({
         if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
         return preview;
       });
-      onCardUploaded(uploadedUrl);
+
+      onCardScanned({
+        cardImageUrl: payload?.cardImageUrl || "",
+        extracted,
+      });
+      setScanSuccess(
+        `Card scanned! Auto-filled: ${filledLabels.join(", ")}. Please review before continuing.`,
+      );
     } catch (err) {
       setUploadError(
         err?.name === "TimeoutError"
-          ? "Upload timed out. Please try again with a smaller image."
-          : "Unable to upload card image. Please check your connection and try again.",
+          ? "Card scan timed out. Please try again with a smaller or clearer image."
+          : "Unable to connect to the card scanner service. Please try again or fill the form manually.",
       );
     } finally {
-      setUploading(false);
+      setScanning(false);
       if (uploadInputRef.current) uploadInputRef.current.value = "";
       if (cameraInputRef.current) cameraInputRef.current.value = "";
     }
@@ -149,13 +171,13 @@ export default function CardUploadBox({
   const handleDragEnter = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!uploading) setDragging(true);
+    if (!scanning) setDragging(true);
   };
 
   const handleDragOver = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!uploading && !dragging) setDragging(true);
+    if (!scanning && !dragging) setDragging(true);
   };
 
   const handleDragLeave = (e) => {
@@ -169,12 +191,12 @@ export default function CardUploadBox({
     e.preventDefault();
     e.stopPropagation();
     setDragging(false);
-    if (uploading) return;
+    if (scanning) return;
     const droppedFile = e.dataTransfer?.files?.[0];
     if (droppedFile) handleFile(droppedFile);
   };
 
-  const activePreview = cardImageUrl ? (localPreview || cardImageUrl) : "";
+  const activePreview = cardImageUrl ? localPreview || cardImageUrl : "";
 
   return (
     <div
@@ -186,11 +208,11 @@ export default function CardUploadBox({
     >
       <div className="card-upload-header">
         <div>
-          <span className="card-upload-badge">COMPANY CARD (OPTIONAL)</span>
-          <h4>Upload Your Company / Visiting Card</h4>
+          <span className="card-upload-badge">AI CARD SCAN · AUTO-FILL</span>
+          <h4>Scan or Upload Your Company Card</h4>
           <p>
-            Drag &amp; drop your visiting card image here, or use Take Photo /
-            Upload Card to attach it with your application.
+            Drag &amp; drop a clear, non-blurry visiting card here, or use Take
+            Photo / Upload Card to auto-fill your details and attach proof.
           </p>
         </div>
 
@@ -213,25 +235,31 @@ export default function CardUploadBox({
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            disabled={uploading}
+            disabled={scanning}
             onClick={() => cameraInputRef.current?.click()}
           >
-            {uploading ? "Uploading…" : "Take Photo"}
+            {scanning ? "Scanning…" : "Take Photo"}
           </button>
           <button
             type="button"
             className="btn btn-red btn-sm"
-            disabled={uploading}
+            disabled={scanning}
             onClick={() => uploadInputRef.current?.click()}
           >
-            {uploading ? "Uploading…" : "Upload Card"}
+            {scanning ? "Scanning with AI…" : "Upload Card"}
           </button>
         </div>
       </div>
 
       {uploadError && (
         <div className="card-upload-error" role="alert">
-          <strong>Upload Error:</strong> {uploadError}
+          <strong>Scan Error:</strong> {uploadError}
+        </div>
+      )}
+
+      {scanSuccess && !uploadError && (
+        <div className="card-upload-success" role="status">
+          {scanSuccess}
         </div>
       )}
 
@@ -260,6 +288,7 @@ export default function CardUploadBox({
                 }
                 saveStoredPreview("");
                 setLocalPreview("");
+                setScanSuccess("");
                 setUploadError("");
                 onClearCard();
               }}
