@@ -39,7 +39,8 @@ export function nextDate(isoDate) {
   return date.toISOString().slice(0, 10);
 }
 
-export function validateStep(step, values, batches = []) {
+export function validateStep(step, values, batches = [], options = {}) {
+  const { allowManualFallback = false } = options;
   const errors = {};
   const require = (key, label, minLength = 1) => {
     const value = String(values[key] || "").trim();
@@ -48,25 +49,28 @@ export function validateStep(step, values, batches = []) {
       errors[key] = `Enter at least ${minLength} characters for ${label.toLowerCase()}.`;
   };
   if (step === 0) {
+    if (!allowManualFallback && !String(values.cardImageUrl || "").trim()) {
+      errors.cardImageUrl = "Please scan or upload your company visiting card to continue.";
+    }
     require("name", "Your full name", 2);
     if (!/^[6-9]\d{9}$/.test(normalizePhone(values.phone)))
       errors.phone = "Enter a valid 10-digit Indian mobile number.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(values.email || "").trim()))
       errors.email = "Enter a valid email address.";
     require("city", "City and state", 2);
-    require("role", "Business type", 2);
     if (
       values.website &&
       !/^(https?:\/\/|www\.|@)[^\s]+$/i.test(values.website)
     )
       errors.website = "Use a website URL or an @Instagram handle.";
+  }
+  if (step === 1) {
+    require("role", "Business type", 2);
     if (
       values.gst &&
       !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(values.gst)
     )
       errors.gst = "Enter a valid 15-character GST number, or leave it blank.";
-  }
-  if (step === 1) {
     if (!values.products.length)
       errors.products = "Choose at least one product.";
     else if (values.products.length > 40)

@@ -107,6 +107,8 @@ export default function ApplicationForm({
   onOpenPrivacy,
   onOpenTour,
   getWhatsappHref,
+  manualEntry = false,
+  onManualEntryChange,
 }) {
   const renderField = (key, label, type = "text", placeholder = "", required = false) => (
     <div className="form-group">
@@ -294,17 +296,90 @@ export default function ApplicationForm({
                           if (extracted?.brand) onUpdate("brand", extracted.brand);
                           if (extracted?.website) onUpdate("website", extracted.website);
                           if (extracted?.gst) onUpdate("gst", extracted.gst);
+                          const hasAllRequired =
+                            Boolean(extracted?.name) &&
+                            Boolean(extracted?.phone) &&
+                            Boolean(extracted?.email) &&
+                            Boolean(extracted?.city);
+                          onManualEntryChange?.(!hasAllRequired);
                         }}
-                        onClearCard={() => onUpdate("cardImageUrl", "")}
+                        onScanError={() => {
+                          onManualEntryChange?.(true);
+                        }}
+                        onClearCard={() => {
+                          onUpdate("cardImageUrl", "");
+                          onUpdate("name", "");
+                          onUpdate("phone", "");
+                          onUpdate("email", "");
+                          onUpdate("city", "");
+                          onUpdate("address", "");
+                          onUpdate("brand", "");
+                          onUpdate("website", "");
+                          onManualEntryChange?.(false);
+                        }}
                       />
                     </div>
-                    {renderField("name", "Full name", "text", "Your full name", true)}
-                    {renderField(
-                      "phone",
-                      "WhatsApp number",
-                      "tel",
-                      "+91 98765 43210",
-                      true,
+
+                    {!manualEntry &&
+                      (errors.cardImageUrl ||
+                        errors.name ||
+                        errors.phone ||
+                        errors.email ||
+                        errors.city ||
+                        errors.website) && (
+                        <div className="card-upload-error full-span" role="alert">
+                          <strong>Please check your card:</strong>{" "}
+                          {errors.cardImageUrl ||
+                            [errors.name, errors.phone, errors.email, errors.city, errors.website]
+                              .filter(Boolean)
+                              .join(" ")}{" "}
+                          <button
+                            type="button"
+                            className="inline-link-btn"
+                            onClick={() => onManualEntryChange?.(true)}
+                          >
+                            Enter details manually
+                          </button>
+                        </div>
+                      )}
+
+                    {manualEntry && (
+                      <>
+                        <div className="form-info-banner full-span">
+                          Card scan could not capture everything — please fill or verify your
+                          details manually below.
+                        </div>
+                        {renderField("name", "Full name", "text", "Your full name", true)}
+                        {renderField(
+                          "phone",
+                          "WhatsApp number",
+                          "tel",
+                          "+91 98765 43210",
+                          true,
+                        )}
+                        {renderField("email", "Email address", "email", "you@company.com", true)}
+                        {renderField("city", "City & state", "text", "e.g. Surat, Gujarat", true)}
+                        <div className="full-span">
+                          {renderField(
+                            "address",
+                            "Address (optional)",
+                            "text",
+                            "Full office / shop address (if available)",
+                          )}
+                        </div>
+                        {renderField(
+                          "brand",
+                          "Company or brand name",
+                          "text",
+                          "Your brand name (if decided)",
+                        )}
+                        {renderField(
+                          "website",
+                          "Instagram or website link",
+                          "text",
+                          "@yourbrand or https://...",
+                        )}
+                      </>
                     )}
 
                     {config.otpSendEndpoint && config.otpVerifyEndpoint && (
@@ -340,32 +415,14 @@ export default function ApplicationForm({
                         )}
                       </div>
                     )}
+                  </div>
+                )}
 
-                    {renderField("email", "Email address", "email", "you@company.com", true)}
-                    {renderField("city", "City & state", "text", "e.g. Surat, Gujarat", true)}
-                    <div className="full-span">
-                      {renderField(
-                        "address",
-                        "Address (optional)",
-                        "text",
-                        "Full office / shop address (if available)",
-                      )}
-                    </div>
+                {step === 1 && (
+                  <div className="form-fields-grid">
                     <div className="full-span">
                       {renderSelect("role", "I am a…", ROLES, true)}
                     </div>
-                    {renderField(
-                      "brand",
-                      "Company or brand name",
-                      "text",
-                      "Your brand name (if decided)",
-                    )}
-                    {renderField(
-                      "website",
-                      "Instagram or website link",
-                      "text",
-                      "@yourbrand or https://...",
-                    )}
                     <div className="full-span">
                       {renderField(
                         "gst",
@@ -374,11 +431,6 @@ export default function ApplicationForm({
                         "15-character GSTIN (if available)",
                       )}
                     </div>
-                  </div>
-                )}
-
-                {step === 1 && (
-                  <div className="form-fields-grid">
                     <div className="form-group full-span">
                       <label htmlFor="products">
                         Products interested in <span className="req-star">*</span>

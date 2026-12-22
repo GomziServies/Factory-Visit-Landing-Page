@@ -1,8 +1,31 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 const MAX_BYTES = 5 * 1024 * 1024;
 const CARD_PREVIEW_KEY = "gomzi-card-preview";
+const CARD_COOLDOWN_KEY = "gomzi-card-scan-cooldown-until";
+const CARD_COOLDOWN_MS = 15 * 1000;
+
+function readCooldownSeconds() {
+  try {
+    const until = Number(window.localStorage.getItem(CARD_COOLDOWN_KEY) || 0);
+    const remaining = Math.ceil((until - Date.now()) / 1000);
+    return remaining > 0 ? remaining : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function startCooldownStorage() {
+  try {
+    window.localStorage.setItem(
+      CARD_COOLDOWN_KEY,
+      String(Date.now() + CARD_COOLDOWN_MS),
+    );
+  } catch {
+    /* Storage unavailable */
+  }
+}
 
 function readStoredPreview() {
   try {
@@ -67,6 +90,7 @@ export default function CardUploadBox({
   cardImageUrl,
   onCardScanned,
   onClearCard,
+  onScanError,
 }) {
   const uploadInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -75,9 +99,36 @@ export default function CardUploadBox({
   const [scanSuccess, setScanSuccess] = useState("");
   const [localPreview, setLocalPreview] = useState(() => readStoredPreview());
   const [dragging, setDragging] = useState(false);
+  const [cooldownLeft, setCooldownLeft] = useState(() => readCooldownSeconds());
+
+  useEffect(() => {
+    if (cooldownLeft <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      const next = readCooldownSeconds();
+      setCooldownLeft(next);
+      if (next <= 0) window.clearInterval(timer);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [cooldownLeft]);
+
+  const beginCooldown = () => {
+    startCooldownStorage();
+    setCooldownLeft(Math.ceil(CARD_COOLDOWN_MS / 1000));
+  };
 
   const handleFile = async (file) => {
     if (!file) return;
+    if (scanning) return;
+
+    const remaining = readCooldownSeconds();
+    if (remaining > 0) {
+      setCooldownLeft(remaining);
+      setUploadError(
+        `Please wait ${remaining}s before uploading another card.`,
+      );
+      return;
+    }
+
     setUploadError("");
     setScanSuccess("");
 
@@ -91,6 +142,7 @@ export default function CardUploadBox({
     }
 
     setScanning(true);
+    beginCooldown();
     try {
       const formData = new FormData();
       formData.append("card", file);
@@ -110,10 +162,11 @@ export default function CardUploadBox({
       }
 
       if (!res.ok) {
-        setUploadError(
+        const msg =
           payload?.message ||
-            "Could not scan this visiting card. Please upload a clear, non-blurry photo.",
-        );
+          "Could not scan this visiting card. Please upload a clear, non-blurry photo or enter details manually below.";
+        setUploadError(msg);
+        onScanError?.(msg);
         return;
       }
 
@@ -132,9 +185,10 @@ export default function CardUploadBox({
         .map(([, label]) => label);
 
       if (filledLabels.length === 0) {
-        setUploadError(
-          "No readable details were found on this card. Please upload a clearer photo.",
-        );
+        const msg =
+          "No readable details were found on this card. Please upload a clearer photo or enter details manually below.";
+        setUploadError(msg);
+        onScanError?.(msg);
         return;
       }
 
@@ -153,14 +207,15 @@ export default function CardUploadBox({
         extracted,
       });
       setScanSuccess(
-        `Card scanned! Auto-filled: ${filledLabels.join(", ")}. Please review before continuing.`,
+        `Card scanned! Details captured for our CRM team: ${filledLabels.join(", ")}. You can continue to the next step.`,
       );
     } catch (err) {
-      setUploadError(
+      const msg =
         err?.name === "TimeoutError"
-          ? "Card scan timed out. Please try again with a smaller or clearer image."
-          : "Unable to connect to the card scanner service. Please try again or fill the form manually.",
-      );
+          ? "Card scan timed out. Please try again or fill the form manually below."
+          : "Unable to connect to the card scanner service. Please try again or fill the form manually below.";
+      setUploadError(msg);
+      onScanError?.(msg);
     } finally {
       setScanning(false);
       if (uploadInputRef.current) uploadInputRef.current.value = "";
@@ -168,16 +223,18 @@ export default function CardUploadBox({
     }
   };
 
+  const isBlocked = scanning || cooldownLeft > 0;
+
   const handleDragEnter = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!scanning) setDragging(true);
+    if (!isBlocked) setDragging(true);
   };
 
   const handleDragOver = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!scanning && !dragging) setDragging(true);
+    if (!isBlocked && !dragging) setDragging(true);
   };
 
   const handleDragLeave = (e) => {
@@ -191,7 +248,12 @@ export default function CardUploadBox({
     e.preventDefault();
     e.stopPropagation();
     setDragging(false);
-    if (scanning) return;
+    if (isBlocked) {
+      if (cooldownLeft > 0 && !scanning) {
+        setUploadError(`Please wait ${cooldownLeft}s before uploading another card.`);
+      }
+      return;
+    }
     const droppedFile = e.dataTransfer?.files?.[0];
     if (droppedFile) handleFile(droppedFile);
   };
@@ -208,11 +270,12 @@ export default function CardUploadBox({
     >
       <div className="card-upload-header">
         <div>
-          <span className="card-upload-badge">AI CARD SCAN · AUTO-FILL</span>
+          <span className="card-upload-badge">AI CARD SCAN</span>
           <h4>Scan or Upload Your Company Card</h4>
           <p>
             Drag &amp; drop a clear, non-blurry visiting card here, or use Take
-            Photo / Upload Card to auto-fill your details and attach proof.
+            Photo / Upload Card. Your details will be securely captured for our
+            CRM team.
           </p>
         </div>
 
@@ -235,18 +298,26 @@ export default function CardUploadBox({
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            disabled={scanning}
+            disabled={isBlocked}
             onClick={() => cameraInputRef.current?.click()}
           >
-            {scanning ? "Scanning…" : "Take Photo"}
+            {scanning
+              ? "Scanning…"
+              : cooldownLeft > 0
+                ? `Wait ${cooldownLeft}s`
+                : "Take Photo"}
           </button>
           <button
             type="button"
             className="btn btn-red btn-sm"
-            disabled={scanning}
+            disabled={isBlocked}
             onClick={() => uploadInputRef.current?.click()}
           >
-            {scanning ? "Scanning with AI…" : "Upload Card"}
+            {scanning
+              ? "Scanning with AI…"
+              : cooldownLeft > 0
+                ? `Wait ${cooldownLeft}s`
+                : "Upload Card"}
           </button>
         </div>
       </div>

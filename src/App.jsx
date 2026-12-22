@@ -381,6 +381,7 @@ export default function App() {
     companyFax: "",
   });
   const [step, setStep] = useState(savedDraft.current?.step || 0);
+  const [manualEntry, setManualEntry] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -738,7 +739,9 @@ export default function App() {
     setSubmitError("");
     // A restored draft may jump straight to the last step.
     for (let index = step === 2 ? 0 : step; index <= step; index++) {
-      const found = validateStep(index, form, openBatches);
+      const found = validateStep(index, form, openBatches, {
+        allowManualFallback: manualEntry,
+      });
       if (
         index === 0 &&
         config.otpSendEndpoint &&
@@ -1524,6 +1527,8 @@ export default function App() {
           onOpenPrivacy={() => setPrivacyOpen(true)}
           onOpenTour={openTour}
           getWhatsappHref={getWhatsappHref}
+          manualEntry={manualEntry}
+          onManualEntryChange={setManualEntry}
         />
 
         {/* ==================== 12. WHAT HAPPENS AFTER YOU APPLY ==================== */}

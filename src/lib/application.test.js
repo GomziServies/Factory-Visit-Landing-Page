@@ -15,6 +15,7 @@ test("Indian phone numbers accept country code and reject invalid prefixes", () 
   assert.equal(normalizePhone("+91 98765 43210"), "9876543210");
   const values = {
     ...emptyApplication,
+    cardImageUrl: "https://files.fggroup.in/contact-inquiry/test-card.jpg",
     name: "Test Visitor",
     phone: "+91 9876543210",
     email: "visitor@example.com",
@@ -22,14 +23,21 @@ test("Indian phone numbers accept country code and reject invalid prefixes", () 
     role: "Gym owner",
   };
   assert.deepEqual(validateStep(0, values), {});
+  assert.ok(validateStep(0, { ...values, cardImageUrl: "" }).cardImageUrl);
+  assert.deepEqual(
+    validateStep(0, { ...values, cardImageUrl: "" }, [], { allowManualFallback: true }),
+    {},
+  );
   assert.ok(validateStep(0, { ...values, phone: "1234567890" }).phone);
   assert.ok(validateStep(0, { ...values, email: "invalid" }).email);
 });
 
 test("brand plan requires a product and qualification information", () => {
   assert.ok(validateStep(1, emptyApplication).products);
+  assert.ok(validateStep(1, emptyApplication).role);
   const values = {
     ...emptyApplication,
+    role: "Gym owner",
     products: ["Isolate"],
     launch: "1–3 months",
     budget: "Discuss on call",
@@ -138,6 +146,7 @@ test("welcome notification statuses are reported independently", () => {
 test("email handoff includes products, visit preferences and consent", () => {
   const text = applicationText({
     ...emptyApplication,
+    cardImageUrl: "https://files.fggroup.in/contact-inquiry/test-card.jpg",
     name: "Test Visitor",
     products: ["Whey concentrate", "Creatine"],
     batch: "2099-12-20",
