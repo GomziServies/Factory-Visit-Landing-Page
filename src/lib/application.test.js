@@ -9,6 +9,7 @@ import {
   normalizePhone,
   nextDate,
   validateStep,
+  validateSingleForm,
 } from "./application.js";
 
 test("Indian phone numbers accept country code and reject invalid prefixes", () => {
@@ -30,6 +31,28 @@ test("Indian phone numbers accept country code and reject invalid prefixes", () 
   );
   assert.ok(validateStep(0, { ...values, phone: "1234567890" }).phone);
   assert.ok(validateStep(0, { ...values, email: "invalid" }).email);
+});
+
+test("single form validates card/manual details, dates and consent without Step 2 fields", () => {
+  const base = {
+    ...emptyApplication,
+    cardImageUrl: "https://files.fggroup.in/contact-inquiry/test-card.jpg",
+    name: "Test Visitor",
+    phone: "+91 98765 43210",
+    email: "visitor@example.com",
+    city: "Surat, Gujarat",
+    batch: "2099-12-20",
+    alternate1: "2099-12-21",
+    consent: true,
+  };
+  assert.deepEqual(validateSingleForm(base), {});
+  assert.ok(validateSingleForm({ ...base, cardImageUrl: "" }).cardImageUrl);
+  assert.deepEqual(
+    validateSingleForm({ ...base, cardImageUrl: "" }, [], { allowManualFallback: true }),
+    {},
+  );
+  assert.ok(validateSingleForm({ ...base, batch: "" }).batch);
+  assert.ok(validateSingleForm({ ...base, consent: false }).consent);
 });
 
 test("brand plan requires a product and qualification information", () => {

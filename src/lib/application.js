@@ -132,6 +132,14 @@ export function validateStep(step, values, batches = [], options = {}) {
   return errors;
 }
 
+export function validateSingleForm(values, batches = [], options = {}) {
+  const step0Errors = validateStep(0, values, batches, options);
+  const step2Errors = validateStep(2, values, batches, options);
+  delete step2Errors.people;
+  delete step2Errors.travellingFrom;
+  return { ...step0Errors, ...step2Errors };
+}
+
 export function getAttribution(search) {
   const params = new URLSearchParams(search);
   return Object.fromEntries(

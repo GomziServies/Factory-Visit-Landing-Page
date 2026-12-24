@@ -240,382 +240,206 @@ export default function ApplicationForm({
                     </div>
                   </div>
                 )}
-                <div className="progress-header">
-                  <span className="progress-title">Factory Visit Application</span>
-                  <span className="progress-step-badge">Step {step + 1} of 3</span>
-                </div>
-                <div
-                  className="progress-bar-track"
-                  role="progressbar"
-                  aria-label="Application progress"
-                  aria-valuenow={step + 1}
-                  aria-valuemin={1}
-                  aria-valuemax={3}
-                >
-                  <span
-                    className="progress-bar-fill"
-                    style={{ width: `${((step + 1) / 3) * 100}%` }}
-                  />
-                </div>
-
-                <div className="step-pills">
-                  {["About you", "Your brand plan", "Your visit"].map((title, idx) => (
-                    <span
-                      key={title}
-                      className={`step-pill${step === idx ? " active" : ""}${idx < step ? " completed" : ""
-                        }`}
-                    >
-                      {idx < step ? "✓" : idx + 1}. {title}
-                    </span>
-                  ))}
-                </div>
-
                 <h3 ref={formHeadingRef} tabIndex={-1} className="form-step-title">
-                  {
-                    [
-                      "Step 1: About you",
-                      "Step 2: Your brand plan",
-                      "Step 3: Plan your visit",
-                    ][step]
-                  }
+                  Book Your Factory Visit
                 </h3>
 
-                {step === 0 && (
-                  <div className="form-fields-grid">
-                    <div className="full-span">
-                      <CardUploadBox
-                        config={config}
-                        cardImageUrl={form.cardImageUrl}
-                        onCardScanned={({ cardImageUrl, extracted }) => {
-                          if (cardImageUrl) onUpdate("cardImageUrl", cardImageUrl);
-                          if (extracted?.name) onUpdate("name", extracted.name);
-                          if (extracted?.phone) onUpdate("phone", extracted.phone);
-                          if (extracted?.email) onUpdate("email", extracted.email);
-                          if (extracted?.city) onUpdate("city", extracted.city);
-                          if (extracted?.address) onUpdate("address", extracted.address);
-                          if (extracted?.brand) onUpdate("brand", extracted.brand);
-                          if (extracted?.website) onUpdate("website", extracted.website);
-                          if (extracted?.gst) onUpdate("gst", extracted.gst);
-                          const hasAllRequired =
-                            Boolean(extracted?.name) &&
-                            Boolean(extracted?.phone) &&
-                            Boolean(extracted?.email) &&
-                            Boolean(extracted?.city);
-                          onManualEntryChange?.(!hasAllRequired);
-                        }}
-                        onScanError={() => {
-                          onManualEntryChange?.(true);
-                        }}
-                        onClearCard={() => {
-                          onUpdate("cardImageUrl", "");
-                          onUpdate("name", "");
-                          onUpdate("phone", "");
-                          onUpdate("email", "");
-                          onUpdate("city", "");
-                          onUpdate("address", "");
-                          onUpdate("brand", "");
-                          onUpdate("website", "");
-                          onManualEntryChange?.(false);
-                        }}
-                      />
+                <div className="form-fields-grid">
+                  <div className="full-span">
+                    <CardUploadBox
+                      config={config}
+                      cardImageUrl={form.cardImageUrl}
+                      onCardScanned={({ cardImageUrl, extracted }) => {
+                        if (cardImageUrl) onUpdate("cardImageUrl", cardImageUrl);
+                        if (extracted?.name) onUpdate("name", extracted.name);
+                        if (extracted?.phone) onUpdate("phone", extracted.phone);
+                        if (extracted?.email) onUpdate("email", extracted.email);
+                        if (extracted?.city) onUpdate("city", extracted.city);
+                        if (extracted?.address) onUpdate("address", extracted.address);
+                        if (extracted?.brand) onUpdate("brand", extracted.brand);
+                        if (extracted?.website) onUpdate("website", extracted.website);
+                        if (extracted?.gst) onUpdate("gst", extracted.gst);
+                        const hasAllRequired =
+                          Boolean(extracted?.name) &&
+                          Boolean(extracted?.phone) &&
+                          Boolean(extracted?.email) &&
+                          Boolean(extracted?.city);
+                        onManualEntryChange?.(!hasAllRequired);
+                      }}
+                      onScanError={() => {
+                        onManualEntryChange?.(true);
+                      }}
+                      onClearCard={() => {
+                        onUpdate("cardImageUrl", "");
+                        onUpdate("name", "");
+                        onUpdate("phone", "");
+                        onUpdate("email", "");
+                        onUpdate("city", "");
+                        onUpdate("address", "");
+                        onUpdate("brand", "");
+                        onUpdate("website", "");
+                        onManualEntryChange?.(false);
+                      }}
+                    />
+                  </div>
+
+                  <div className="full-span" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => onManualEntryChange?.(!manualEntry)}
+                    >
+                      {manualEntry
+                        ? "Hide manual company fields"
+                        : "I don't have a visiting card"}
+                    </button>
+                  </div>
+
+                  {!manualEntry && (errors.cardImageUrl || errors.city || errors.website) && (
+                    <div className="card-upload-error full-span" role="alert">
+                      <strong>Please check your card:</strong>{" "}
+                      {errors.cardImageUrl ||
+                        [errors.city, errors.website].filter(Boolean).join(" ")}{" "}
+                      <button
+                        type="button"
+                        className="inline-link-btn"
+                        onClick={() => onManualEntryChange?.(true)}
+                      >
+                        Enter details manually
+                      </button>
                     </div>
+                  )}
 
-                    {!manualEntry &&
-                      (errors.cardImageUrl ||
-                        errors.name ||
-                        errors.phone ||
-                        errors.email ||
-                        errors.city ||
-                        errors.website) && (
-                        <div className="card-upload-error full-span" role="alert">
-                          <strong>Please check your card:</strong>{" "}
-                          {errors.cardImageUrl ||
-                            [errors.name, errors.phone, errors.email, errors.city, errors.website]
-                              .filter(Boolean)
-                              .join(" ")}{" "}
-                          <button
-                            type="button"
-                            className="inline-link-btn"
-                            onClick={() => onManualEntryChange?.(true)}
-                          >
-                            Enter details manually
-                          </button>
-                        </div>
+                  {renderField("name", "Full name", "text", "Your full name", true)}
+                  {renderField(
+                    "phone",
+                    "WhatsApp number",
+                    "tel",
+                    "+91 98765 43210",
+                    true,
+                  )}
+                  <div className="full-span">
+                    {renderField("email", "Email address", "email", "you@company.com", true)}
+                  </div>
+
+                  {manualEntry && (
+                    <>
+                      <div className="form-info-banner full-span">
+                        Please fill or verify your company details below.
+                      </div>
+                      {renderField("city", "City & state", "text", "e.g. Surat, Gujarat", true)}
+                      {renderField(
+                        "brand",
+                        "Company or brand name",
+                        "text",
+                        "Your brand name (if decided)",
                       )}
-
-                    {manualEntry && (
-                      <>
-                        <div className="form-info-banner full-span">
-                          Card scan could not capture everything — please fill or verify your
-                          details manually below.
-                        </div>
-                        {renderField("name", "Full name", "text", "Your full name", true)}
+                      <div className="full-span">
                         {renderField(
-                          "phone",
-                          "WhatsApp number",
-                          "tel",
-                          "+91 98765 43210",
-                          true,
-                        )}
-                        {renderField("email", "Email address", "email", "you@company.com", true)}
-                        {renderField("city", "City & state", "text", "e.g. Surat, Gujarat", true)}
-                        <div className="full-span">
-                          {renderField(
-                            "address",
-                            "Address (optional)",
-                            "text",
-                            "Full office / shop address (if available)",
-                          )}
-                        </div>
-                        {renderField(
-                          "brand",
-                          "Company or brand name",
+                          "address",
+                          "Address (optional)",
                           "text",
-                          "Your brand name (if decided)",
-                        )}
-                        {renderField(
-                          "website",
-                          "Instagram or website link",
-                          "text",
-                          "@yourbrand or https://...",
-                        )}
-                      </>
-                    )}
-
-                    {config.otpSendEndpoint && config.otpVerifyEndpoint && (
-                      <div className="otp-inline-box full-span">
-                        {otpSent && !verification && (
-                          <input
-                            aria-label="Verification code"
-                            inputMode="numeric"
-                            maxLength={6}
-                            value={otp}
-                            onChange={(e) => setOtp(e.target.value)}
-                            placeholder="Enter 6-digit OTP"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={onVerifyPhone}
-                          disabled={otpBusy || Boolean(verification)}
-                        >
-                          {otpBusy
-                            ? "Please wait…"
-                            : verification
-                              ? "✓ WhatsApp Verified"
-                              : otpSent
-                                ? "Verify Code"
-                                : "Send OTP"}
-                        </button>
-                        {otpMessage && (
-                          <span className="otp-status-msg" role="status">
-                            {otpMessage}
-                          </span>
+                          "Full office / shop address (if available)",
                         )}
                       </div>
-                    )}
-                  </div>
-                )}
+                    </>
+                  )}
 
-                {step === 1 && (
-                  <div className="form-fields-grid">
-                    <div className="full-span">
-                      {renderSelect("role", "I am a…", ROLES, true)}
-                    </div>
-                    <div className="full-span">
-                      {renderField(
-                        "gst",
-                        "GST number (optional)",
-                        "text",
-                        "15-character GSTIN (if available)",
-                      )}
-                    </div>
-                    <div className="form-group full-span">
-                      <label htmlFor="products">
-                        Products interested in <span className="req-star">*</span>
-                      </label>
-                      <MultiSelectField
-                        id="products"
-                        required
-                        value={form.products.filter((item) =>
-                          PRODUCT_OPTIONS.includes(item),
-                        )}
-                        options={PRODUCT_OPTIONS}
-                        onChange={(vals) => onUpdate("products", vals)}
-                        invalid={Boolean(errors.products)}
-                        describedBy={errors.products ? "products-error" : undefined}
-                        placeholder="Select product categories"
-                      />
-                      {errors.products && (
-                        <span className="field-error" id="products-error" role="alert">
-                          {errors.products}
-                        </span>
-                      )}
-                    </div>
-
-                    {renderSelect("launch", "When do you want to launch?", LAUNCH_OPTIONS, true)}
-                    {renderSelect(
-                      "brandReady",
-                      "Do you already have a brand name / logo?",
-                      BRAND_READY_OPTIONS,
-                      true,
-                    )}
-
-                    {config.budgetBands?.length
-                      ? renderSelect(
-                        "budget",
-                        "Planned investment for first order",
-                        config.budgetBands,
-                        true,
-                      )
-                      : renderField(
-                        "budget",
-                        "Planned investment for first order",
-                        "text",
-                        "Estimated budget or 'Discuss on call'",
-                        true,
-                      )}
-
-                    {config.quantityBands?.length
-                      ? renderSelect(
-                        "quantity",
-                        "Expected first order quantity",
-                        config.quantityBands,
-                        true,
-                      )
-                      : renderField(
-                        "quantity",
-                        "Expected first order quantity",
-                        "text",
-                        "e.g. 200 jars or 'Need guidance'",
-                        true,
-                      )}
-                  </div>
-                )}
-
-                {step === 2 && (
-                  <div className="form-fields-grid">
-                    {openBatches.length > 0 ? (
-                      <>
-                        {renderSelect(
-                          "batch",
-                          "Preferred batch start date",
-                          openBatches.map((b) => ({
-                            value: b.id,
-                            label: `${dateLabel(b.date)} (${b.seatsLeft} of ${b.capacity} seats left)`,
-                          })),
-                          true,
-                        )}
-                        {renderSelect(
-                          "alternate1",
-                          "Alternate start date (optional)",
-                          openBatches
-                            .filter((b) => preferredBatchDate && b.date > preferredBatchDate)
-                            .map((b) => ({
-                              value: b.id,
-                              label: dateLabel(b.date),
-                            })),
-                          false,
-                          !form.batch,
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <div className="form-info-banner full-span">
-                          Select your preferred start date below — our team will confirm
-                          the nearest open batch on your call.
-                        </div>
-                        <div className="form-group">
-                          <label htmlFor="batch">
-                            Preferred start date <span className="req-star">*</span>
-                          </label>
-                          <input
-                            id="batch"
-                            type="date"
-                            min={today}
-                            value={form.batch}
-                            onChange={(e) => onUpdate("batch", e.target.value)}
-                            aria-invalid={Boolean(errors.batch)}
-                          />
-                          {errors.batch && (
-                            <span className="field-error" role="alert">
-                              {errors.batch}
-                            </span>
-                          )}
-                        </div>
-                        <div className="form-group">
-                          <label htmlFor="alternate1">Alternate start date (optional)</label>
-                          <input
-                            id="alternate1"
-                            name="alternate1"
-                            type="date"
-                            min={nextDate(form.batch) || undefined}
-                            value={form.alternate1}
-                            disabled={!form.batch}
-                            onChange={(e) => onUpdate("alternate1", e.target.value)}
-                            aria-invalid={Boolean(errors.alternate1)}
-                            aria-describedby={errors.alternate1 ? "alternate1-error" : undefined}
-                          />
-                          {errors.alternate1 && (
-                            <span className="field-error" id="alternate1-error" role="alert">
-                              {errors.alternate1}
-                            </span>
-                          )}
-                        </div>
-                      </>
-                    )}
-
-                    {renderSelect("people", "Number of people coming", ["1", "2", "3"], true)}
-                    {renderField(
-                      "travellingFrom",
-                      "Travelling from (city)",
-                      "text",
-                      "e.g. Mumbai / Ahmedabad / Delhi",
-                      true,
-                    )}
-
-                    <div className="form-group full-span">
-                      <label htmlFor="questions">Anything you want to see or ask?</label>
-                      <textarea
-                        id="questions"
-                        rows={3}
-                        maxLength={1500}
-                        value={form.questions}
-                        onChange={(e) => onUpdate("questions", e.target.value)}
-                        placeholder="Flavours you want to taste, packaging goals, or questions for our R&D team…"
-                      />
-                    </div>
-
-                    <div className="consent-row full-span">
-                      <label className="consent-label">
+                  {config.otpSendEndpoint && config.otpVerifyEndpoint && (
+                    <div className="otp-inline-box full-span">
+                      {otpSent && !verification && (
                         <input
-                          type="checkbox"
-                          checked={form.consent}
-                          aria-invalid={Boolean(errors.consent)}
-                          aria-describedby={errors.consent ? "consent-error" : undefined}
-                          onChange={(e) => onUpdate("consent", e.target.checked)}
+                          aria-label="Verification code"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value)}
+                          placeholder="Enter 6-digit OTP"
                         />
-                        <span>
-                          I agree to the{" "}
-                          <button
-                            type="button"
-                            className="inline-link-btn"
-                            onClick={onOpenPrivacy}
-                          >
-                            privacy policy
-                          </button>{" "}
-                          and consent to receiving application updates on WhatsApp. *
-                        </span>
-                      </label>
-                      {errors.consent && (
-                        <span className="field-error" id="consent-error" role="alert">
-                          {errors.consent}
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={onVerifyPhone}
+                        disabled={otpBusy || Boolean(verification)}
+                      >
+                        {otpBusy
+                          ? "Please wait…"
+                          : verification
+                            ? "✓ WhatsApp Verified"
+                            : otpSent
+                              ? "Verify Code"
+                              : "Send OTP"}
+                      </button>
+                      {otpMessage && (
+                        <span className="otp-status-msg" role="status">
+                          {otpMessage}
                         </span>
                       )}
                     </div>
+                  )}
+
+                  {openBatches.length > 0 ? (
+                    <div className="full-span">
+                      {renderSelect(
+                        "batch",
+                        "Preferred Visit Date",
+                        openBatches.map((b) => ({
+                          value: b.id,
+                          label: `${dateLabel(b.date)} (${b.seatsLeft} of ${b.capacity} seats left)`,
+                        })),
+                        true,
+                      )}
+                    </div>
+                  ) : (
+                    <div className="form-group full-span">
+                      <label htmlFor="batch">
+                        Preferred Visit Date <span className="req-star">*</span>
+                      </label>
+                      <input
+                        id="batch"
+                        type="date"
+                        min={today}
+                        value={form.batch}
+                        onChange={(e) => onUpdate("batch", e.target.value)}
+                        aria-invalid={Boolean(errors.batch)}
+                      />
+                      {errors.batch && (
+                        <span className="field-error" role="alert">
+                          {errors.batch}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="consent-row full-span">
+                    <label className="consent-label">
+                      <input
+                        type="checkbox"
+                        checked={form.consent}
+                        aria-invalid={Boolean(errors.consent)}
+                        aria-describedby={errors.consent ? "consent-error" : undefined}
+                        onChange={(e) => onUpdate("consent", e.target.checked)}
+                      />
+                      <span>
+                        I agree to the{" "}
+                        <button
+                          type="button"
+                          className="inline-link-btn"
+                          onClick={onOpenPrivacy}
+                        >
+                          privacy policy
+                        </button>{" "}
+                        and consent to receiving application updates on WhatsApp. *
+                      </span>
+                    </label>
+                    {errors.consent && (
+                      <span className="field-error" id="consent-error" role="alert">
+                        {errors.consent}
+                      </span>
+                    )}
                   </div>
-                )}
+                </div>
 
                 <div className="honeypot-field" aria-hidden="true">
                   <label htmlFor="companyFax">Company fax</label>
@@ -636,26 +460,12 @@ export default function ApplicationForm({
                 )}
 
                 <div className="form-nav-actions">
-                  {step > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-lg"
-                      disabled={submitting}
-                      onClick={() => onChangeStep(step - 1)}
-                    >
-                      Back
-                    </button>
-                  )}
                   <button
                     type="submit"
                     className="btn btn-red btn-lg flex-grow-btn"
                     disabled={submitting}
                   >
-                    {submitting
-                      ? "Submitting Application…"
-                      : step === 2
-                        ? "Apply for My Visit"
-                        : "Continue to Next Step →"}
+                    {submitting ? "Submitting Application…" : "Apply for My Visit"}
                   </button>
                 </div>
 

@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+const ALLOWED_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
 const MAX_BYTES = 5 * 1024 * 1024;
 const CARD_PREVIEW_KEY = "gomzi-card-preview";
 const CARD_COOLDOWN_KEY = "gomzi-card-scan-cooldown-until";
@@ -133,7 +139,7 @@ export default function CardUploadBox({
     setScanSuccess("");
 
     if (!ALLOWED_TYPES.has(String(file.type || "").toLowerCase())) {
-      setUploadError("Only JPG, PNG, or WebP card images are supported.");
+      setUploadError("Only JPG, PNG, WebP, or PDF card files are supported.");
       return;
     }
     if (file.size > MAX_BYTES) {
@@ -192,11 +198,14 @@ export default function CardUploadBox({
         return;
       }
 
-      const thumbDataUrl = await makeThumbnailDataUrl(file);
+      const isPdf = String(file.type || "").toLowerCase() === "application/pdf";
+      const thumbDataUrl = isPdf ? "" : await makeThumbnailDataUrl(file);
       if (thumbDataUrl) {
         saveStoredPreview(thumbDataUrl);
+      } else if (isPdf) {
+        saveStoredPreview("");
       }
-      const preview = thumbDataUrl || URL.createObjectURL(file);
+      const preview = isPdf ? "" : thumbDataUrl || URL.createObjectURL(file);
       setLocalPreview((prev) => {
         if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
         return preview;
@@ -258,7 +267,12 @@ export default function CardUploadBox({
     if (droppedFile) handleFile(droppedFile);
   };
 
-  const activePreview = cardImageUrl ? localPreview || cardImageUrl : "";
+  const isPdfUrl = Boolean(cardImageUrl) && /\.pdf(\?|$)/i.test(cardImageUrl);
+  const activePreview = cardImageUrl
+    ? isPdfUrl
+      ? cardImageUrl
+      : localPreview || cardImageUrl
+    : "";
 
   return (
     <div
@@ -273,9 +287,9 @@ export default function CardUploadBox({
           <span className="card-upload-badge">AI CARD SCAN</span>
           <h4>Scan or Upload Your Company Card</h4>
           <p>
-            Drag &amp; drop a clear, non-blurry visiting card here, or use Take
-            Photo / Upload Card. Your details will be securely captured for our
-            CRM team.
+            Drag &amp; drop a clear, non-blurry visiting card (JPG, PNG, WebP, or
+            PDF) here, or use Take Photo / Upload Card. Your details will be
+            securely captured for our CRM team.
           </p>
         </div>
 
@@ -283,7 +297,7 @@ export default function CardUploadBox({
           <input
             ref={uploadInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
             className="sr-only-input"
             onChange={(e) => handleFile(e.target.files?.[0])}
           />
@@ -336,36 +350,66 @@ export default function CardUploadBox({
 
       {activePreview && (
         <div className="card-upload-preview-row">
-          <img
-            src={activePreview}
-            alt="Uploaded company visiting card"
-            className="card-upload-thumb"
-            onError={(e) => {
-              const fallback = readStoredPreview();
-              if (fallback && e.currentTarget.src !== fallback) {
-                e.currentTarget.src = fallback;
-              }
-            }}
-          />
-          <div className="card-upload-preview-meta">
-            <strong>Company Card Attached</strong>
-            <span>Will be saved with your factory visit application</span>
-            <button
-              type="button"
-              className="card-upload-remove-btn"
-              onClick={() => {
-                if (localPreview && localPreview.startsWith("blob:")) {
-                  URL.revokeObjectURL(localPreview);
-                }
-                saveStoredPreview("");
-                setLocalPreview("");
-                setScanSuccess("");
-                setUploadError("");
-                onClearCard();
+          {isPdfUrl ? (
+            <div
+              className="card-upload-thumb"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 700,
+                fontSize: "13px",
+                color: "#dc2626",
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
               }}
             >
-              Remove Card
-            </button>
+              PDF
+            </div>
+          ) : (
+            <img
+              src={activePreview}
+              alt="Uploaded company visiting card"
+              className="card-upload-thumb"
+              onError={(e) => {
+                const fallback = readStoredPreview();
+                if (fallback && e.currentTarget.src !== fallback) {
+                  e.currentTarget.src = fallback;
+                }
+              }}
+            />
+          )}
+          <div className="card-upload-preview-meta">
+            <strong>{isPdfUrl ? "Company Card PDF Attached" : "Company Card Attached"}</strong>
+            <span>Will be saved with your factory visit application</span>
+            <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+              {isPdfUrl && (
+                <a
+                  href={activePreview}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-link-btn"
+                >
+                  Open PDF
+                </a>
+              )}
+              <button
+                type="button"
+                className="card-upload-remove-btn"
+                onClick={() => {
+                  if (localPreview && localPreview.startsWith("blob:")) {
+                    URL.revokeObjectURL(localPreview);
+                  }
+                  saveStoredPreview("");
+                  setLocalPreview("");
+                  setScanSuccess("");
+                  setUploadError("");
+                  onClearCard();
+                }}
+              >
+                Remove Card
+              </button>
+            </div>
           </div>
         </div>
       )}

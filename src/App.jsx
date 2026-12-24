@@ -14,6 +14,7 @@ import {
   normalizePhone,
   postJson,
   validateStep,
+  validateSingleForm,
 } from "./lib/application.js";
 
 const TOUR_CHAPTERS = [
@@ -378,6 +379,8 @@ export default function App() {
   const [form, setForm] = useState({
     ...emptyApplication,
     ...savedDraft.current?.values,
+    batch: "",
+    alternate1: "",
     companyFax: "",
   });
   const [step, setStep] = useState(savedDraft.current?.step || 0);
@@ -472,7 +475,11 @@ export default function App() {
 
   useEffect(() => {
     if (!receipt) {
-      safeSave("gomzi-visit-draft", { values: { ...form, companyFax: "" }, step }, localStorage);
+      safeSave(
+        "gomzi-visit-draft",
+        { values: { ...form, batch: "", alternate1: "", companyFax: "" }, step },
+        localStorage,
+      );
     } else {
       formHeadingRef.current?.focus({ preventScroll: true });
       formHeadingRef.current?.scrollIntoView({ block: "center" });
@@ -737,34 +744,24 @@ export default function App() {
     e.preventDefault();
     if (submitting || receipt) return;
     setSubmitError("");
-    // A restored draft may jump straight to the last step.
-    for (let index = step === 2 ? 0 : step; index <= step; index++) {
-      const found = validateStep(index, form, openBatches, {
-        allowManualFallback: manualEntry,
-      });
-      if (
-        index === 0 &&
-        config.otpSendEndpoint &&
-        (!verification || verification.phone !== normalizePhone(form.phone))
-      ) {
-        found.phone = "Please verify your WhatsApp number before continuing.";
-      }
-      if (Object.keys(found).length) {
-        setStep(index);
-        setErrors(found);
-        requestAnimationFrame(() =>
-          document.querySelector('#apply [aria-invalid="true"]')?.focus(),
-        );
-        return;
-      }
-    }
-    setErrors({});
 
-    track(`form_step_${step + 1}_completed`);
-    if (step < 2) {
-      changeStep(step + 1);
+    const found = validateSingleForm(form, openBatches, {
+      allowManualFallback: manualEntry,
+    });
+    if (
+      config.otpSendEndpoint &&
+      (!verification || verification.phone !== normalizePhone(form.phone))
+    ) {
+      found.phone = "Please verify your WhatsApp number before continuing.";
+    }
+    if (Object.keys(found).length) {
+      setErrors(found);
+      requestAnimationFrame(() =>
+        document.querySelector('#apply [aria-invalid="true"]')?.focus(),
+      );
       return;
     }
+    setErrors({});
 
     if (form.companyFax) {
       setSubmitError("We couldn't validate the form. Refresh the page and try again without autofill.");
@@ -781,37 +778,48 @@ export default function App() {
     setSubmitting(true);
     try {
       const visitDate = (id) => openBatches.find((b) => b.id === id)?.date || id;
+      const payloadForm = {
+        ...form,
+        role: form.role || "To be discussed",
+        products: form.products?.length ? form.products : ["To be discussed"],
+        launch: form.launch || "To be discussed",
+        budget: form.budget || "To be discussed",
+        quantity: form.quantity || "To be discussed",
+        brandReady: form.brandReady || "To be discussed",
+        people: form.people || "1",
+        travellingFrom: form.travellingFrom?.trim() || form.city.trim() || "To be discussed",
+      };
       const result = await postJson(submitEndpoint, {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        mobile: normalizePhone(form.phone),
-        companyFax: form.companyFax,
+        name: payloadForm.name.trim(),
+        email: payloadForm.email.trim(),
+        mobile: normalizePhone(payloadForm.phone),
+        companyFax: payloadForm.companyFax,
         subject: "Factory Visit",
         source: "https://gomzilifesciences.in/factory-visit",
-        message: applicationText(form),
+        message: applicationText(payloadForm),
         details: {
-          city: form.city.trim(),
-          address: form.address.trim() || undefined,
-          role: form.role,
-          brand: form.brand.trim() || undefined,
-          website: form.website.trim() || undefined,
-          gst: form.gst.trim() || undefined,
-          products: form.products,
-          launch: form.launch,
-          budget: form.budget,
-          quantity: form.quantity,
-          brandReady: form.brandReady,
-          batch: visitDate(form.batch),
-          alternate1: visitDate(form.alternate1) || undefined,
-          people: form.people,
-          travellingFrom: form.travellingFrom.trim(),
-          questions: form.questions.trim() || undefined,
-          cardImageUrl: form.cardImageUrl || undefined,
+          city: payloadForm.city.trim(),
+          address: payloadForm.address.trim() || undefined,
+          role: payloadForm.role,
+          brand: payloadForm.brand.trim() || undefined,
+          website: payloadForm.website.trim() || undefined,
+          gst: payloadForm.gst.trim() || undefined,
+          products: payloadForm.products,
+          launch: payloadForm.launch,
+          budget: payloadForm.budget,
+          quantity: payloadForm.quantity,
+          brandReady: payloadForm.brandReady,
+          batch: visitDate(payloadForm.batch),
+          alternate1: visitDate(payloadForm.alternate1) || undefined,
+          people: payloadForm.people,
+          travellingFrom: payloadForm.travellingFrom,
+          questions: payloadForm.questions.trim() || undefined,
+          cardImageUrl: payloadForm.cardImageUrl || undefined,
           attribution: attribution.current,
           originUrl: window.location.href,
           visitor_id: recordSubmissionConsent(),
           verificationToken: verification?.token || undefined,
-          consent: form.consent,
+          consent: payloadForm.consent,
         },
       });
       const saved = applicationReceipt(result);
