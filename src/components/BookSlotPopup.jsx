@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import "./BookSlotPopup.css";
 
-const SHOW_DELAY_MS = 7000;
+const SHOW_DELAY_MS = 12000;
 
 export default function BookSlotPopup({
   nextBatch,
