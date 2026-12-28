@@ -272,6 +272,42 @@ export function applicationReceipt(result) {
   };
 }
 
+export function resolveHealthEndpoint(applicationEndpoint, explicitHealthEndpoint) {
+  const explicit = String(explicitHealthEndpoint || "").trim();
+  if (explicit) return explicit;
+  const appUrl = String(applicationEndpoint || "").trim();
+  if (!appUrl) return "";
+  try {
+    return new URL("/health", appUrl).toString();
+  } catch {
+    return "";
+  }
+}
+
+export function classifyServerError(error, status) {
+  const numericStatus = Number(status ?? error?.status);
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+    return {
+      kind: "timeout",
+      codeLabel: "Timed out",
+    };
+  }
+  if (Number.isFinite(numericStatus) && numericStatus >= 500) {
+    return {
+      kind: "server",
+      status: numericStatus,
+      codeLabel: `HTTP ${numericStatus}`,
+    };
+  }
+  if (error instanceof TypeError) {
+    return {
+      kind: "offline",
+      codeLabel: "Offline",
+    };
+  }
+  return null;
+}
+
 export async function postJson(endpoint, body) {
   const response = await fetch(endpoint, {
     method: "POST",
@@ -283,9 +319,13 @@ export async function postJson(endpoint, body) {
     if (error instanceof SyntaxError) return {};
     throw error;
   });
-  if (!response.ok)
-    throw new Error(
+  if (!response.ok) {
+    const error = new Error(
       data.message || "We could not complete your request. Please try again.",
     );
+    error.status = response.status;
+    error.isServerUnavailable = response.status >= 500;
+    throw error;
+  }
   return data;
 }

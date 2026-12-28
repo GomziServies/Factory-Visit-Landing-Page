@@ -4,10 +4,13 @@ import {
   applicationReceipt,
   applicationText,
   applicationHtml,
+  classifyServerError,
   emptyApplication,
   getAttribution,
   normalizePhone,
   nextDate,
+  postJson,
+  resolveHealthEndpoint,
   validateStep,
   validateSingleForm,
 } from "./application.js";
@@ -196,4 +199,79 @@ test("downloaded application is formatted and escapes visitor content", () => {
   assert.match(html, /Whey, Creatine/);
   assert.match(html, /20 December 2099/);
   assert.match(html, /21 December 2099/);
+});
+
+test("classifyServerError identifies offline, timeout, and 5xx errors without flagging 4xx", () => {
+  assert.deepEqual(classifyServerError(new TypeError("Failed to fetch")), {
+    kind: "offline",
+    codeLabel: "Offline",
+  });
+
+  const timeoutErr = new Error("Timed out");
+  timeoutErr.name = "TimeoutError";
+  assert.deepEqual(classifyServerError(timeoutErr), {
+    kind: "timeout",
+    codeLabel: "Timed out",
+  });
+
+  const abortErr = new Error("Aborted");
+  abortErr.name = "AbortError";
+  assert.deepEqual(classifyServerError(abortErr), {
+    kind: "timeout",
+    codeLabel: "Timed out",
+  });
+
+  for (const status of [500, 502, 503, 504]) {
+    assert.deepEqual(classifyServerError(null, status), {
+      kind: "server",
+      status,
+      codeLabel: `HTTP ${status}`,
+    });
+  }
+
+  for (const status of [400, 401, 403, 404, 422]) {
+    assert.equal(classifyServerError(new Error("Bad request"), status), null);
+  }
+});
+
+test("resolveHealthEndpoint derives /health from application endpoint or uses override", () => {
+  assert.equal(
+    resolveHealthEndpoint("http://localhost:80/public/v1/factory-visit-application"),
+    "http://localhost/health",
+  );
+  assert.equal(
+    resolveHealthEndpoint("https://api.fggroup.in/public/v1/factory-visit-application"),
+    "https://api.fggroup.in/health",
+  );
+  assert.equal(
+    resolveHealthEndpoint(
+      "https://api.fggroup.in/public/v1/factory-visit-application",
+      "https://status.example.com/ping",
+    ),
+    "https://status.example.com/ping",
+  );
+  assert.equal(resolveHealthEndpoint(""), "");
+});
+
+test("postJson attaches HTTP status and isServerUnavailable flag on non-OK responses", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ message: "Service down" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  try {
+    await assert.rejects(
+      () => postJson("https://example.invalid/api", { ok: true }),
+      (err) => {
+        assert.equal(err.message, "Service down");
+        assert.equal(err.status, 503);
+        assert.equal(err.isServerUnavailable, true);
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

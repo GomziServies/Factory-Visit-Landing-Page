@@ -6,13 +6,16 @@ import Modal from "./components/Modal.jsx";
 import ApplicationForm from "./components/ApplicationForm.jsx";
 import CookieConsent from "./components/CookieConsent.jsx";
 import BookSlotPopup from "./components/BookSlotPopup.jsx";
+import ServerUnavailablePopup from "./components/ServerUnavailablePopup.jsx";
 import {
   applicationReceipt,
   applicationText,
+  classifyServerError,
   emptyApplication,
   getAttribution,
   normalizePhone,
   postJson,
+  resolveHealthEndpoint,
   validateStep,
   validateSingleForm,
 } from "./lib/application.js";
@@ -358,7 +361,11 @@ function CountUpStat({ target, suffix = "", label }) {
 
 export default function App() {
   const [config, setConfig] = useState(null);
-  const [configError, setConfigError] = useState(false);
+  const [configError, setConfigError] = useState(null);
+  const [serverError, setServerError] = useState(null);
+  const [serverHealthUrl, setServerHealthUrl] = useState(() =>
+    resolveHealthEndpoint(import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() || ""),
+  );
 
   const [activeChapter, setActiveChapter] = useState(0);
   const [tourInView, setTourInView] = useState(false);
@@ -429,13 +436,49 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetch("/content.json", { signal: AbortSignal.timeout(10000) })
-      .then((res) => {
+    let cancelled = false;
+    const envEndpoint = import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() || "";
+
+    const loadApp = async () => {
+      try {
+        const res = await fetch("/content.json", {
+          signal: AbortSignal.timeout(10000),
+        });
         if (!res.ok) throw new Error("Failed to load config");
-        return res.json();
-      })
-      .then(async (data) => {
-        if (data.batchesEndpoint) {
+        const data = await res.json();
+
+        const resolvedHealth = resolveHealthEndpoint(
+          envEndpoint || data.applicationEndpoint?.trim() || "",
+          data.healthEndpoint,
+        );
+        if (!cancelled) setServerHealthUrl(resolvedHealth);
+
+        let initialServerError = null;
+        if (resolvedHealth) {
+          try {
+            const hRes = await fetch(resolvedHealth, {
+              method: "GET",
+              cache: "no-store",
+              signal: AbortSignal.timeout(4000),
+            });
+            if (hRes.status >= 500) {
+              initialServerError = {
+                context: "server",
+                ...classifyServerError(null, hRes.status),
+              };
+            }
+          } catch (healthErr) {
+            initialServerError = {
+              context: "server",
+              ...(classifyServerError(healthErr) || {
+                kind: "offline",
+                codeLabel: "Offline",
+              }),
+            };
+          }
+        }
+
+        if (!initialServerError && data.batchesEndpoint) {
           try {
             const bRes = await fetch(data.batchesEndpoint, {
               signal: AbortSignal.timeout(10000),
@@ -447,26 +490,58 @@ export default function App() {
             /* Keep fallback batches from content.json */
           }
         }
-        setConfig(data);
-      })
-      .catch(() => setConfigError(true));
+
+        if (!cancelled) {
+          setConfig(data);
+          if (initialServerError) {
+            setServerError(initialServerError);
+            track("server_unavailable_shown", {
+              context: "server",
+              kind: initialServerError.kind,
+              status: initialServerError.status || undefined,
+            });
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const classified = classifyServerError(err) || {
+            kind: "offline",
+            codeLabel: "Unavailable",
+          };
+          setConfigError({
+            context: "config",
+            ...classified,
+            message:
+              "Unable to load page configuration from the server right now.",
+          });
+        }
+      }
+    };
+
+    loadApp();
 
     safeSave("gomzi-attribution", attribution.current);
     track("factory_visit_page_view", attribution.current);
 
-    if (!document.querySelector('script[data-site="gls-factory-visit"]')) {
-      const appEndpoint = import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() || "";
-      const apiBase = appEndpoint
-        ? appEndpoint.replace(/\/factory-visit-application.*$/, "")
-        : "https://api.fggroup.in/public/v1";
-      const trackerScript = document.createElement("script");
-      trackerScript.src = `${apiBase}/visitor/tracker.js`;
-      trackerScript.setAttribute("data-site", "gls-factory-visit");
-      trackerScript.setAttribute("data-profile-keys", "");
-      trackerScript.defer = true;
-      document.body.appendChild(trackerScript);
-    }
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!config || serverError) return;
+    if (document.querySelector('script[data-site="gls-factory-visit"]')) return;
+    const appEndpoint = import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() || "";
+    const apiBase = appEndpoint
+      ? appEndpoint.replace(/\/factory-visit-application.*$/, "")
+      : "https://api.fggroup.in/public/v1";
+    const trackerScript = document.createElement("script");
+    trackerScript.src = `${apiBase}/visitor/tracker.js`;
+    trackerScript.setAttribute("data-site", "gls-factory-visit");
+    trackerScript.setAttribute("data-profile-keys", "");
+    trackerScript.defer = true;
+    document.body.appendChild(trackerScript);
+  }, [config, serverError]);
 
   const faqs =
     Array.isArray(config?.faqs) && config.faqs.length > 0
@@ -695,6 +770,16 @@ export default function App() {
     ? "Chat on WhatsApp"
     : "Email Our Team";
 
+  const reportServerUnavailable = (info) => {
+    if (!info) return;
+    setServerError(info);
+    track("server_unavailable_shown", {
+      context: info.context || "unknown",
+      kind: info.kind || "offline",
+      status: info.status || undefined,
+    });
+  };
+
   async function handleVerifyPhone() {
     setOtpBusy(true);
     setOtpMessage("");
@@ -729,6 +814,17 @@ export default function App() {
       }
     } catch (err) {
       setOtpMessage(err.message);
+      const serverErr = classifyServerError(err, err?.status);
+      if (serverErr) {
+        reportServerUnavailable({
+          context: "otp",
+          ...serverErr,
+          message:
+            serverErr.kind === "timeout"
+              ? "The verification service took too long to respond."
+              : "Could not reach the WhatsApp/SMS verification service.",
+        });
+      }
     } finally {
       setOtpBusy(false);
     }
@@ -771,7 +867,14 @@ export default function App() {
       import.meta.env.VITE_APPLICATION_ENDPOINT?.trim() ||
       config.applicationEndpoint?.trim();
     if (!submitEndpoint) {
-      setSubmitError("Applications are unavailable right now. Please contact our team.");
+      const msg = "Applications are unavailable right now. Please contact our team.";
+      setSubmitError(msg);
+      reportServerUnavailable({
+        context: "submit",
+        kind: "config",
+        codeLabel: "Unavailable",
+        message: msg,
+      });
       return;
     }
 
@@ -831,13 +934,24 @@ export default function App() {
         lead_tag: result?.leadTag || "gn",
       });
     } catch (err) {
-      setSubmitError(
-        err.name === "TimeoutError" || err.name === "AbortError"
+      const serverErr = classifyServerError(err, err?.status);
+      const message =
+        serverErr?.kind === "timeout"
           ? "The service took too long to respond. Please check your email and WhatsApp or contact our team before applying again."
           : err instanceof TypeError
             ? "Could not connect to the application service. Please check your connection and try again."
-            : err.message,
-      );
+            : err.message;
+      setSubmitError(message);
+      if (serverErr) {
+        reportServerUnavailable({
+          context: "submit",
+          ...serverErr,
+          message:
+            serverErr.kind === "server"
+              ? err.message || "Our application server is temporarily unavailable."
+              : message,
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -862,22 +976,57 @@ export default function App() {
           accent: "Discover the Science Behind Better Health.",
         };
 
+  const handleServerErrorRetry = (activeErr) => {
+    const context = activeErr?.context;
+    const kind = activeErr?.kind;
+    setServerError(null);
+
+    if (context === "config") {
+      window.location.reload();
+      return;
+    }
+    if (context === "server") {
+      return;
+    }
+    if (context === "scan") {
+      setManualEntry(true);
+      requestAnimationFrame(() => {
+        document.getElementById("name")?.focus();
+      });
+      return;
+    }
+    if (context === "otp") {
+      handleVerifyPhone();
+      return;
+    }
+    if (context === "submit") {
+      if (kind === "offline") {
+        // Pure network failure before server receipt — safe to trigger retry click.
+        requestAnimationFrame(() => {
+          document.querySelector('#apply button[type="submit"]')?.click();
+        });
+        return;
+      }
+      requestAnimationFrame(() => {
+        const submitBtn = document.querySelector('#apply button[type="submit"]');
+        submitBtn?.scrollIntoView({ behavior: "smooth", block: "center" });
+        submitBtn?.focus({ preventScroll: true });
+      });
+    }
+  };
+
   if (configError) {
     return (
-      <main className="status-screen">
-        <h1>Gomzi Lifesciences Factory Visit</h1>
-        <p>
-          Unable to load page configuration. Please refresh or email{" "}
-          <a href="mailto:info@gomzilifesciences.in">info@gomzilifesciences.in</a>.
-        </p>
-        <button
-          type="button"
-          className="btn btn-red btn-lg"
-          onClick={() => window.location.reload()}
-        >
-          Refresh Page
-        </button>
-      </main>
+      <ServerUnavailablePopup
+        error={configError}
+        healthUrl="/content.json"
+        whatsappHref="mailto:info@gomzilifesciences.in?subject=Gomzi%20Factory%20Visit%20-%20Page%20Unavailable"
+        contactLabel="Email our team"
+        hasWhatsapp={false}
+        onRetry={() => window.location.reload()}
+        onRecovered={() => window.location.reload()}
+        onContactClick={() => track("email_click", { source: "maintenance_screen" })}
+      />
     );
   }
 
@@ -1537,6 +1686,7 @@ export default function App() {
           getWhatsappHref={getWhatsappHref}
           manualEntry={manualEntry}
           onManualEntryChange={setManualEntry}
+          onServerUnavailable={reportServerUnavailable}
         />
 
         {/* ==================== 12. WHAT HAPPENS AFTER YOU APPLY ==================== */}
@@ -1654,7 +1804,26 @@ export default function App() {
         nextBatch={nextBatch}
         dateLabel={dateLabel}
         onBook={applyWithPrefill}
-        paused={tourModalOpen || privacyOpen}
+        paused={tourModalOpen || privacyOpen || Boolean(serverError)}
+      />
+      <ServerUnavailablePopup
+        error={serverError}
+        healthUrl={serverHealthUrl}
+        whatsappHref={getWhatsappHref(
+          "Hi, the factory visit page server seems unavailable right now. I'd like help applying for a visit.",
+        )}
+        contactLabel={
+          config.whatsappNumber ? "Message us on WhatsApp" : "Email our team"
+        }
+        hasWhatsapp={Boolean(config.whatsappNumber)}
+        onRetry={handleServerErrorRetry}
+        onRecovered={() => setServerError(null)}
+        onClose={serverError?.context === "server" ? undefined : () => setServerError(null)}
+        onContactClick={() =>
+          track(config.whatsappNumber ? "whatsapp_click" : "email_click", {
+            source: "maintenance_screen",
+          })
+        }
       />
 
       {/* ==================== ALWAYS-ON CONTACT ==================== */}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { classifyServerError } from "../lib/application.js";
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -97,6 +98,7 @@ export default function CardUploadBox({
   onCardScanned,
   onClearCard,
   onScanError,
+  onServerUnavailable,
 }) {
   const uploadInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -173,6 +175,17 @@ export default function CardUploadBox({
           "Could not scan this visiting card. Please upload a clear, non-blurry photo or enter details manually below.";
         setUploadError(msg);
         onScanError?.(msg);
+        const serverErr = classifyServerError(null, res.status);
+        if (serverErr) {
+          onServerUnavailable?.({
+            context: "scan",
+            ...serverErr,
+            message:
+              res.status >= 500
+                ? "Our visiting card scanner service is temporarily unavailable."
+                : msg,
+          });
+        }
         return;
       }
 
@@ -219,12 +232,18 @@ export default function CardUploadBox({
         `Card scanned! Details captured for our CRM team: ${filledLabels.join(", ")}. You can continue to the next step.`,
       );
     } catch (err) {
+      const serverErr = classifyServerError(err);
       const msg =
-        err?.name === "TimeoutError"
+        serverErr?.kind === "timeout"
           ? "Card scan timed out. Please try again or fill the form manually below."
           : "Unable to connect to the card scanner service. Please try again or fill the form manually below.";
       setUploadError(msg);
       onScanError?.(msg);
+      onServerUnavailable?.({
+        context: "scan",
+        ...(serverErr || { kind: "offline", codeLabel: "Offline" }),
+        message: msg,
+      });
     } finally {
       setScanning(false);
       if (uploadInputRef.current) uploadInputRef.current.value = "";

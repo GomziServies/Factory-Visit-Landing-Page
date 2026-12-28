@@ -1,0 +1,218 @@
+/* Full-page maintenance / server unavailable screen styled with Gomzi tokens. */
+.maint-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  overflow-y: auto;
+  background: #f8f9f4;
+  color: #1b1f18;
+  font-family: var(--font-sans, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  animation: maint-fade 0.22s ease-out both;
+}
+
+.maint-container {
+  max-width: 1040px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: clamp(24px, 4.5vh, 44px) clamp(24px, 6vw, 56px) clamp(28px, 5vh, 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+.maint-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+}
+
+.maint-logo {
+  height: 38px;
+  width: auto;
+  max-width: 140px;
+  object-fit: contain;
+  display: block;
+}
+
+.maint-main {
+  margin: auto 0;
+  padding: clamp(44px, 9vh, 88px) 0;
+  max-width: 580px;
+}
+
+.maint-title {
+  margin: 0;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  font-size: clamp(2.45rem, 5.5vw, 4rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: #181c16;
+}
+
+.maint-title:focus,
+.maint-title:focus-visible {
+  outline: none;
+}
+
+.maint-desc {
+  margin: 22px 0 0;
+  max-width: 530px;
+  color: #5a6056;
+  font-size: clamp(1rem, 1.4vw, 1.12rem);
+  font-weight: 400;
+  line-height: 1.62;
+}
+
+.maint-error-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 30px;
+  padding: 13px 0;
+  min-width: min(300px, 100%);
+  border-top: 1px solid #e1e4d9;
+  border-bottom: 1px solid #e1e4d9;
+  color: #1b1f18;
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.maint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c62828;
+  flex-shrink: 0;
+}
+
+.maint-actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 32px;
+}
+
+.maint-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 128px;
+  min-height: 48px;
+  padding: 12px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary, #99c229);
+  color: #162000;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+}
+
+.maint-retry-btn:hover:not(:disabled) {
+  background: #8eb524;
+  transform: translateY(-1px);
+}
+
+.maint-retry-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.maint-retry-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.maint-retry-btn:focus-visible {
+  outline: 2px solid var(--color-primary-dark, #7d9f22);
+  outline-offset: 3px;
+}
+
+.maint-contact-link {
+  color: #1b1f18;
+  font-size: 0.96rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  transition: color 0.18s ease;
+}
+
+.maint-contact-link:hover {
+  color: #4c6a07;
+}
+
+.maint-contact-link:focus-visible {
+  outline: 2px solid var(--color-primary-dark, #7d9f22);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.maint-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 20px;
+  border-top: 1px solid #e1e4d9;
+  color: #6b7166;
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.maint-back-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #5a6056;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.maint-back-link:hover {
+  color: #1b1f18;
+}
+
+.maint-back-link:focus-visible {
+  outline: 2px solid var(--color-primary-dark, #7d9f22);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@keyframes maint-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .maint-main {
+    padding: 40px 0;
+  }
+
+  .maint-actions {
+    gap: 18px;
+  }
+
+  .maint-retry-btn {
+    min-height: 46px;
+    padding: 11px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maint-screen {
+    animation: none;
+  }
+  .maint-retry-btn,
+  .maint-contact-link {
+    transition: none;
+  }
+}

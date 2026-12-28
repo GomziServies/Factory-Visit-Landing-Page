@@ -109,6 +109,7 @@ export default function ApplicationForm({
   getWhatsappHref,
   manualEntry = false,
   onManualEntryChange,
+  onServerUnavailable,
 }) {
   const renderField = (key, label, type = "text", placeholder = "", required = false) => (
     <div className="form-group">
@@ -269,6 +270,7 @@ export default function ApplicationForm({
                       onScanError={() => {
                         onManualEntryChange?.(true);
                       }}
+                      onServerUnavailable={onServerUnavailable}
                       onClearCard={() => {
                         onUpdate("cardImageUrl", "");
                         onUpdate("name", "");
